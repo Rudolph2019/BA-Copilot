@@ -91,6 +91,16 @@ textarea{min-height:130px;resize:vertical;line-height:1.5}
 .q input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:var(--acc)}
 .q.done .qt{text-decoration:line-through;color:var(--mute)}
 .why{font-size:14px;color:var(--mute);margin-top:4px}
+.ask{border:1px solid var(--acc);border-radius:10px;padding:12px 14px;margin:0 0 14px;background:var(--accs)}
+.ask:empty{display:none}
+.ask .hd{display:flex;justify-content:space-between;gap:10px;align-items:center;font-weight:600;font-size:14px;color:var(--acc)}
+.ask .hd span{font-weight:400;font-size:12px;color:var(--mute)}
+.ask ol{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:8px}
+.ask li{display:flex;gap:10px;align-items:flex-start;background:var(--panel);border-radius:8px;padding:10px}
+.ask li input{width:22px;height:22px;flex:none;accent-color:var(--acc);margin-top:1px}
+.ask li small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
+.spin{display:inline-block;width:10px;height:10px;border:2px solid var(--acc);border-right-color:transparent;border-radius:50%;animation:rot .8s linear infinite;margin-right:6px;vertical-align:-1px}
+@keyframes rot{to{transform:rotate(360deg)}}
 details summary{list-style:none}details summary::-webkit-details-marker{display:none}
 </style>
 </head>
@@ -131,8 +141,9 @@ details summary{list-style:none}details summary::-webkit-details-marker{display:
       <div id="liveText" aria-live="polite"></div>
       <p id="partial" class="small"></p>
     </div>
+    <div class="ask" id="askNext" aria-live="polite"></div>
     <textarea id="inbox" placeholder="Paste transcript or notes here, or tap the mic on your iPhone keyboard and leave it running…"></textarea>
-    <label class="auto"><input type="checkbox" id="autoBox" checked> Auto-update every minute from this box (for iPhone dictation)</label>
+    <label class="auto"><input type="checkbox" id="autoBox" checked> Auto-analyze every 30 seconds from this box (for iPhone keyboard dictation)</label>
     <div class="row" style="margin-top:10px">
       <button class="pri" id="addBtn" type="button">Add &amp; analyze</button>
       <button id="upBtn" type="button">Upload file</button>
@@ -228,9 +239,19 @@ function renderPanel(){
     h+=st.conflicts.length?st.conflicts.map(c=>`<div class="item"><span class="tag ${c.type==='Conflict'?'hi':''}">${esc(c.type)}</span><p style="margin:6px 0 0">${esc(c.text)}</p></div>`).join(''):none('Contradictions, risks and assumptions show up here.');
   }
   p.innerHTML=h;
+  renderAsk();
   p.querySelectorAll('.q input').forEach(cb=>cb.onchange=()=>{const q=cur.state.questions.find(x=>x.id===cb.dataset.id);if(q){q.status=cb.checked?'asked':'open';save(cur);renderPanel()}});
 }
 
+let lastUpd=0;
+function renderAsk(){
+  const a=$('askNext');if(!cur){a.innerHTML='';return}
+  const open=cur.state.questions.filter(q=>q.status!=='asked').sort((x,y)=>(x.rank||99)-(y.rank||99)).slice(0,3);
+  if(!open.length&&!busy&&!listening){a.innerHTML='';return}
+  const when=busy?'<span><i class="spin"></i>Analyzing…</span>':lastUpd?'<span>Updated '+new Date(lastUpd).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'</span>':'<span>Waiting for conversation…</span>';
+  a.innerHTML='<div class="hd">Ask next'+when+'</div>'+(open.length?'<ol>'+open.map(q=>`<li><input type="checkbox" data-id="${esc(q.id)}" aria-label="Mark asked"><div>${esc(q.question)}<small>${esc(q.why)}</small></div></li>`).join('')+'</ol>':'');
+  a.querySelectorAll('input').forEach(cb=>cb.onchange=()=>{const q=cur.state.questions.find(x=>x.id===cb.dataset.id);if(q){q.status='asked';save(cur);renderPanel()}});
+}
 function prompt(chunk,part,total){
   return `You are a senior business analyst (10+ years, strong in Microsoft Dynamics 365 / Power Platform and general enterprise systems) listening to a requirements meeting. You keep a living analysis that you update as new transcript arrives.
 
@@ -276,7 +297,7 @@ async function analyze(){
   if(busy)return;
   if(!settings.key){status('Add your Claude API key in Settings on the main screen first.');return}
   const list=chunks(cur.done||0);if(!list.length){status('Nothing new to analyze.');return}
-  busy=true;['addBtn','redoBtn','upBtn'].forEach(b=>$(b).disabled=true);$('bar').style.display='block';
+  busy=true;renderAsk();['addBtn','redoBtn','upBtn'].forEach(b=>$(b).disabled=true);$('bar').style.display='block';
   try{
     for(let k=0;k<list.length;k++){
       const [a,b]=list[k];$('barFill').style.width=(k/list.length*100)+'%';
@@ -286,12 +307,12 @@ async function analyze(){
       cur.state={summary:res.summary||old.summary||'',requirements:res.requirements||old.requirements,
         questions:(res.questions||old.questions).map(q=>({...q,status:keep.get(q.id)==='asked'?'asked':(q.status||'open')})),
         recommendations:res.recommendations||old.recommendations,conflicts:res.conflicts||old.conflicts};
-      cur.done=b;await save(cur);renderPanel();
+      cur.done=b;lastUpd=Date.now();await save(cur);renderPanel();
     }
     $('barFill').style.width='100%';status('Up to date. Check the Questions tab for what to ask next.');
   }catch(e){
     status(e&&e.code==='no_key'?'Add your Claude API key in Settings first.':e&&e.code==='bad_key'?'Claude rejected the API key. Check it in Settings.':e&&e.code==='api'?'Claude API error: '+e.message:e&&e.code==='rate_limited'?'Claude is busy. Wait a minute, then tap Add & analyze again; it picks up where it stopped.':'Analysis stopped partway. Tap Add & analyze to continue.');
-  }finally{busy=false;['addBtn','redoBtn','upBtn'].forEach(b=>$(b).disabled=false);setTimeout(()=>$('bar').style.display='none',800)}
+  }finally{busy=false;renderAsk();['addBtn','redoBtn','upBtn'].forEach(b=>$(b).disabled=false);setTimeout(()=>$('bar').style.display='none',800)}
 }
 
 function addText(t){
@@ -301,9 +322,9 @@ function addText(t){
 
 let dict=null,listening=false,lastRun=0,timer=null,dirty=false,userStopped=false,heard=0,heardTimer=null;
 function showLive(){const t=cur?cur.transcript.slice(-1500):'';$('liveText').textContent=t;$('liveText').scrollTop=1e6}
-const LIVE_CHARS=1200,LIVE_MS=60000;
+const LIVE_CHARS=500,LIVE_MS=30000;
 function setMic(on){listening=on;$('micBtn').setAttribute('aria-pressed',on);$('micLbl').textContent=on?'Stop listening':'Start live listening';
-  if(on){timer=setInterval(liveTick,10000)}else{clearInterval(timer);timer=null;$('partial').textContent=''}}
+  if(on){timer=setInterval(liveTick,5000);renderAsk()}else{clearInterval(timer);timer=null;$('partial').textContent=''}}
 function liveTick(){
   if(!cur||busy)return;if(dirty){dirty=false;save(cur)}const pending=cur.transcript.length-(cur.done||0);
   if(pending>=LIVE_CHARS||(pending>40&&Date.now()-lastRun>LIVE_MS)){lastRun=Date.now();analyze()}
@@ -319,7 +340,7 @@ $('micBtn').onclick=()=>{
     const c=(e&&(e.code||e.message))||'unknown';
     $('micNote').textContent=c==='not_granted'?'Microphone is blocked. In Chrome, click the icon left of the address bar, set Microphone to Allow for claude.ai, then reload this page and tap Start live listening again. On a Mac, also check System Settings > Privacy & Security > Microphone and turn on Google Chrome.':'Couldn\'t start listening ('+c+'). Tap to try again.';
     if(c==='not_granted')$('micBtn').style.display='none'});
-  keepAwake(true);setMic(true);$('micNote').textContent='Listening. Words appear below as they are heard; the agent updates about every minute.';
+  keepAwake(true);setMic(true);$('micNote').textContent='Listening. Words appear below; the AI analyzes about every 30 seconds and puts the top questions under “Ask next.”';
   clearTimeout(heardTimer);heardTimer=setTimeout(()=>{if(listening&&!heard)$('micNote').textContent='Listening, but nothing heard yet. If you are in Chrome on iPhone, live listening is likely blocked there; open this page in Safari, or use the keyboard mic below.'},15000);
 };
 function webSpeech(){
@@ -335,7 +356,7 @@ function webSpeech(){
 let wake=null;async function keepAwake(on){try{if(on&&navigator.wakeLock)wake=await navigator.wakeLock.request('screen');else if(wake){await wake.release();wake=null}}catch(e){}}
 (async()=>{dict=webSpeech();
   if(!dict){micUnavailable();return}
-  $('micNote').textContent='Tap to listen to the meeting live. Text is added to the transcript and analyzed about every minute.';
+  $('micNote').textContent='Tap to listen to the meeting live. The AI analyzes as you go and suggests questions to ask.';
   dict.onPartial(({text})=>{heard++;$('partial').textContent=text});
   dict.onFinal(({text})=>{heard++;if(cur&&text&&text.trim()){addText(text);$('partial').textContent='';dirty=true;showLive()}});
   dict.onState(({state,reason})=>{if(state==='idle'&&listening){setMic(false);
@@ -349,7 +370,7 @@ function boxTick(){
   if(!cur||busy||!$('autoBox').checked||$('meet').style.display==='none')return;
   const v=$('inbox').value;if(v.length<boxSent)boxSent=0;
   const fresh=v.slice(boxSent).trim();
-  if(fresh.length>=40&&Date.now()-boxLast>=60000){boxLast=Date.now();boxSent=v.length;addText(fresh);save(cur);showLive();
+  if(fresh.length>=40&&Date.now()-boxLast>=30000){boxLast=Date.now();boxSent=v.length;addText(fresh);save(cur);showLive();
     status('Auto-update: analyzing what was added in the last minute…');analyze()}
 }
 setInterval(boxTick,5000);
