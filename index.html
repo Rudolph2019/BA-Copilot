@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BA Copilot">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1d4ed8">
+<title>BA meeting copilot</title>
+<meta name="description" content="A phone-friendly business analysis assistant. Paste or upload a meeting transcript, or add it in pieces during a meeting, and an AI senior business analyst turns it into a requirements list, a ranked question queue and recommendations. Meetings are saved and the requirements document can be copied as Markdown. Similar to a meeting notes or requirements elicitation tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f9,#0d1117);--panel:light-dark(#fff,#161b22);--ink:light-dark(#0f172a,#e6edf3);--mute:light-dark(#5b6576,#8b96a5);--line:light-dark(#e3e7ee,#262d36);--acc:light-dark(#1d4ed8,#6b95ff);--accs:light-dark(#eaf0ff,#172340);--warn:light-dark(#9a4a07,#f5b06b);--warns:light-dark(#fff3e0,#2e2111);--bad:light-dark(#b42318,#ff8a75);--bads:light-dark(#fdecea,#3a1713);--rec:#dc2626}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-weight:600;line-height:1.15;margin:0;letter-spacing:-.01em}
+h3{font-size:16px}
+button,input,textarea,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--panel);padding:0 16px;cursor:pointer;font-weight:500;font-size:15px}
+button:hover{border-color:var(--mute)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input,textarea,select{width:100%;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:11px 12px}
+input:focus,textarea:focus{border-color:var(--acc);outline:none;box-shadow:0 0 0 3px var(--accs)}
+.wrap{max-width:1200px;margin:0 auto;padding:20px 16px}
+.small{font-size:13px;color:var(--mute)}
+label.small{display:block;margin-bottom:6px;font-weight:500}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+header .wrap{display:flex;align-items:center;gap:12px;justify-content:space-between;padding-block:10px}
+.brand{display:flex;align-items:center;gap:10px}
+.mark{width:34px;height:34px;border-radius:8px;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px;letter-spacing:.02em}
+.brand h1{font-size:17px}
+.brand p{margin:0;font-size:12px;color:var(--mute)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin-top:16px}
+.card>h3{margin-bottom:4px}
+#list{display:grid;gap:10px;margin-top:12px}
+.mt{display:flex;justify-content:space-between;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;text-align:left;width:100%;min-height:68px;font-weight:400}
+.mt b{display:block;font-weight:600;font-size:16px}
+.empty{background:var(--panel);border-radius:12px;padding:28px 22px;border:1px solid var(--line);margin-top:16px}
+.empty h2{font-size:28px;margin-bottom:8px}
+.empty>p{color:var(--mute);max-width:60ch}
+.steps{display:grid;gap:10px;margin:20px 0}
+.steps div{display:flex;gap:12px;align-items:flex-start}
+.steps p{margin:2px 0 0}
+.steps span{flex:none;width:26px;height:26px;border-radius:50%;background:var(--accs);color:var(--acc);display:grid;place-items:center;font-weight:600;font-size:13px}
+#meet{display:none}
+.back{border:0;background:none;padding:0;color:var(--mute);min-height:36px}
+#mTitle{font-size:26px;font-weight:600;border:0;background:none;padding:4px 0;border-radius:0;letter-spacing:-.01em}
+@media(max-width:600px){#mTitle{font-size:21px}}
+#mTitle:focus{box-shadow:none;border-bottom:2px solid var(--acc)}
+.grid{display:grid;gap:0 24px}
+@media(min-width:960px){.grid{grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:start}.grid>.left{position:sticky;top:64px}}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1 1 140px}
+textarea{min-height:130px;resize:vertical;line-height:1.5}
+.bar{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin-top:12px;display:none}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+#status{margin:8px 0 0}
+.live{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:14px;margin:12px 0 14px}
+#micBtn{display:inline-flex;align-items:center;gap:10px;width:100%;justify-content:center}
+#micBtn .dot{width:10px;height:10px;border-radius:50%;background:var(--rec)}
+#micBtn[aria-pressed=true]{background:var(--rec);color:#fff;border-color:var(--rec)}
+#micBtn[aria-pressed=true] .dot{background:#fff;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.25}}
+#micNote{margin:10px 0 0}
+#partial{font-style:italic;margin:6px 0 0}
+#liveText{max-height:150px;overflow-y:auto;font-size:14px;margin-top:10px;white-space:pre-wrap;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;color:var(--mute)}
+#liveText:empty{display:none}
+.auto{display:flex;gap:10px;align-items:center;margin-top:10px;font-size:14px;min-height:44px;color:var(--mute)}
+.auto input{width:20px;height:20px;flex:none;accent-color:var(--acc)}
+.tabs{display:flex;gap:2px;margin-top:16px;overflow-x:auto;border-bottom:1px solid var(--line)}
+.tabs button{flex:none;border:0;border-radius:0;background:none;border-bottom:2px solid transparent;color:var(--mute);padding:0 12px;margin-bottom:-1px}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
+.tabs em{font-style:normal;margin-left:6px;font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:1px 7px}
+#panel{margin-top:0;border-top-left-radius:0;border-top-right-radius:0;border-top:0}
+.sum{font-size:15px;background:var(--accs);border-radius:8px;padding:12px 14px;margin:0 0 8px}
+.item{padding:14px 0;border-top:1px solid var(--line)}
+.sum+.item,.item:first-child{border-top:0}
+.tag{display:inline-block;font-size:12px;font-weight:500;padding:2px 8px;border-radius:6px;background:var(--bg);border:1px solid var(--line);margin-right:6px;color:var(--mute)}
+.tag:first-child{font-variant-numeric:tabular-nums;color:var(--ink)}
+.tag.inf{background:var(--warns);border-color:transparent;color:var(--warn)}
+.tag.hi{background:var(--bads);border-color:transparent;color:var(--bad)}
+.q{display:flex;gap:12px;align-items:flex-start}
+.q input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:var(--acc)}
+.q.done .qt{text-decoration:line-through;color:var(--mute)}
+.why{font-size:14px;color:var(--mute);margin-top:4px}
+details summary{list-style:none}details summary::-webkit-details-marker{display:none}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="brand"><div class="mark" aria-hidden="true">BA</div><div><h1>BA Copilot</h1><p>Requirements assistant</p></div></div><button id="newBtn" class="pri" type="button">New meeting</button></div></header>
+
+<main class="wrap" id="home">
+  <details class="card" id="setCard" style="margin-top:0">
+    <summary style="min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer">Settings: Claude API key</summary>
+    <p class="small">Your key stays on this phone (browser storage) and is sent only to api.anthropic.com. Get one at console.anthropic.com and set a monthly spend limit there.</p>
+    <label class="small" for="keyIn">API key</label>
+    <input id="keyIn" type="password" autocomplete="off" placeholder="sk-ant-...">
+    <label class="small" for="modelIn" style="display:block;margin-top:10px">Model</label>
+    <select id="modelIn" style="width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 10px">
+      <option value="claude-haiku-5-5">Haiku 5.5 (cheapest, fast)</option>
+      <option value="claude-sonnet-5-5">Sonnet 5.5 (sharper analysis, costs more)</option>
+    </select>
+    <div class="row" style="margin-top:10px"><button class="pri" id="keySave" type="button">Save</button><button id="keyClear" type="button">Remove key</button></div>
+    <p class="small" id="keyMsg"></p>
+  </details>
+  <div id="homeBody"><p class="small">Loading your meetings…</p></div>
+</main>
+
+<main class="wrap" id="meet">
+  <button class="back" id="backBtn" type="button">← All meetings</button>
+  <input id="mTitle" aria-label="Meeting title">
+  <div class="grid"><div class="left">
+  <div class="card">
+    <label class="small" for="ctx">Context for the agent (project, system, who's in the room)</label>
+    <input id="ctx" placeholder="e.g. D365 Sales, carrier onboarding, ops manager + 2 reps">
+  </div>
+  <div class="card">
+    <h3>Capture</h3>
+    <p class="small">Listen live, dictate with your iPhone keyboard mic, paste captions or upload a .txt / .vtt / .srt transcript.</p>
+    <div class="live" id="live">
+      <button id="micBtn" type="button" aria-pressed="false"><span class="dot"></span><span id="micLbl">Start live listening</span></button>
+      <p class="small" id="micNote">Checking whether live listening works here…</p>
+      <div id="liveText" aria-live="polite"></div>
+      <p id="partial" class="small"></p>
+    </div>
+    <textarea id="inbox" placeholder="Paste transcript or notes here, or tap the mic on your iPhone keyboard and leave it running…"></textarea>
+    <label class="auto"><input type="checkbox" id="autoBox" checked> Auto-update every minute from this box (for iPhone dictation)</label>
+    <div class="row" style="margin-top:10px">
+      <button class="pri" id="addBtn" type="button">Add &amp; analyze</button>
+      <button id="upBtn" type="button">Upload file</button>
+      <input type="file" id="file" accept=".txt,.vtt,.srt,.md,text/plain" hidden>
+    </div>
+    <div class="bar" id="bar"><i id="barFill"></i></div>
+    <p class="small" id="status"></p>
+  </div>
+
+  </div><div class="right">
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="card" id="panel"></div>
+
+  <div class="row" style="margin:16px 0 40px">
+    <button id="copyBtn" type="button">Copy requirements doc</button>
+    <button id="redoBtn" type="button">Re-analyze all</button>
+    <button id="delBtn" type="button">Delete meeting</button>
+  </div>
+  </div></div>
+  <div class="card" id="confirm" style="display:none">
+    <p>Delete this meeting and everything in it?</p>
+    <div class="row"><button class="pri" id="delYes" type="button">Delete</button><button id="delNo" type="button">Keep it</button></div>
+  </div>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CHUNK=6000;
+let db=null,col=null,sample=null,meetings=[],cur=null,tab='req',busy=false;
+const LS='ba-copilot-meetings';
+
+const blank=()=>({id:'m'+Date.now().toString(36),title:'New meeting',ctx:'',transcript:'',done:0,created:Date.now(),
+  state:{summary:'',requirements:[],questions:[],recommendations:[],conflicts:[]}});
+
+function lsLoad(){try{return JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){return []}}
+function lsSave(){try{localStorage.setItem(LS,JSON.stringify(meetings))}catch(e){}}
+
+async function save(m){
+  m.updated=Date.now();
+  if(col){try{await col.doc(m.id).set(JSON.parse(JSON.stringify(m)))}catch(e){status('Could not save to your account; kept on this device.')}}
+  lsSave();
+}
+
+function renderHome(){
+  $('meet').style.display='none';$('home').style.display='block';
+  const hb=$('homeBody');
+  if(!meetings.length){
+    hb.innerHTML=`<div class="empty"><h2>A senior BA in every meeting</h2>
+    <p>Capture the conversation and get structured requirements, the next questions to ask, and recommendations while the meeting is still running.</p>
+    <div class="steps"><div><span>1</span><p>Start a meeting and add context: the system and who's in the room.</p></div>
+    <div><span>2</span><p>Paste or upload the transcript, or paste captions in pieces as the meeting goes.</p></div>
+    <div><span>3</span><p>Ask the top questions, tick them off, then copy the requirements doc.</p></div></div>
+    <button class="pri" type="button" id="startBtn">Start a meeting</button></div>`;
+    $('startBtn').onclick=newMeeting;return;
+  }
+  const s=[...meetings].sort((a,b)=>(b.updated||b.created)-(a.updated||a.created));
+  hb.innerHTML='<div id="list">'+s.map(m=>{
+    const st=m.state||{},open=(st.questions||[]).filter(q=>q.status!=='asked').length;
+    return `<button class="mt" type="button" data-id="${esc(m.id)}"><span><b>${esc(m.title)}</b><span class="small">${new Date(m.created).toLocaleDateString()} · ${(st.requirements||[]).length} requirements · ${open} open questions</span></span><span aria-hidden="true">›</span></button>`}).join('')+'</div>';
+  hb.querySelectorAll('.mt').forEach(b=>b.onclick=()=>openMeeting(b.dataset.id));
+}
+
+function newMeeting(){const m=blank();meetings.push(m);save(m);openMeeting(m.id)}
+
+function openMeeting(id){
+  cur=meetings.find(m=>m.id===id);if(!cur)return;
+  $('home').style.display='none';$('meet').style.display='block';
+  $('mTitle').value=cur.title;$('ctx').value=cur.ctx||'';$('inbox').value='';$('confirm').style.display='none';
+  status(cur.transcript?`${cur.transcript.length.toLocaleString()} characters of transcript analyzed so far.`:'');
+  boxSent=0;boxLast=0;renderPanel();if(typeof showLive==='function')showLive();window.scrollTo(0,0);
+}
+
+function status(t){$('status').textContent=t}
+
+function renderPanel(){
+  const st=cur.state;
+  const tabs=[['req','Requirements',st.requirements.length],['q','Questions',st.questions.filter(q=>q.status!=='asked').length],['rec','Recommendations',st.recommendations.length],['risk','Conflicts & risks',st.conflicts.length]];
+  $('tabs').innerHTML=tabs.map(([k,l,n])=>`<button role="tab" type="button" aria-selected="${tab===k}" data-k="${k}">${l}<em>${n}</em></button>`).join('');
+  $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.k;renderPanel()});
+  const p=$('panel');let h='';
+  if(st.summary)h+=`<p class="sum">${esc(st.summary)}</p>`;
+  const none=t=>`<p class="small">${t}</p>`;
+  if(tab==='req'){
+    h+=st.requirements.length?st.requirements.map(r=>`<div class="item"><div><span class="tag">${esc(r.id)}</span><span class="tag">${esc(r.category)}</span>${r.source==='inferred'?'<span class="tag inf">Inferred</span>':''}${r.priority==='High'?'<span class="tag hi">High</span>':''}</div><p style="margin:6px 0 0">${esc(r.text)}</p>${r.speaker||r.evidence?`<div class="why">${esc([r.speaker,r.evidence].filter(Boolean).join(' — '))}</div>`:''}</div>`).join(''):none('Requirements appear here once you add a transcript.');
+  }else if(tab==='q'){
+    const qs=[...st.questions].sort((a,b)=>(a.status==='asked')-(b.status==='asked')||(a.rank||99)-(b.rank||99));
+    h+=qs.length?qs.map(q=>`<div class="item q ${q.status==='asked'?'done':''}"><input type="checkbox" data-id="${esc(q.id)}" ${q.status==='asked'?'checked':''} aria-label="Mark asked"><div><div class="qt">${q.priority==='High'&&q.status!=='asked'?'<span class="tag hi">Ask now</span>':''}${esc(q.question)}</div><div class="why">${esc(q.why)}</div></div></div>`).join(''):none('The agent will suggest questions as gaps show up.');
+  }else if(tab==='rec'){
+    h+=st.recommendations.length?st.recommendations.map(r=>`<div class="item"><b>${esc(r.title)}</b><p style="margin:4px 0 0">${esc(r.detail)}</p></div>`).join(''):none('Recommendations appear after analysis.');
+  }else{
+    h+=st.conflicts.length?st.conflicts.map(c=>`<div class="item"><span class="tag ${c.type==='Conflict'?'hi':''}">${esc(c.type)}</span><p style="margin:6px 0 0">${esc(c.text)}</p></div>`).join(''):none('Contradictions, risks and assumptions show up here.');
+  }
+  p.innerHTML=h;
+  p.querySelectorAll('.q input').forEach(cb=>cb.onchange=()=>{const q=cur.state.questions.find(x=>x.id===cb.dataset.id);if(q){q.status=cb.checked?'asked':'open';save(cur);renderPanel()}});
+}
+
+function prompt(chunk,part,total){
+  return `You are a senior business analyst (10+ years, strong in Microsoft Dynamics 365 / Power Platform and general enterprise systems) listening to a requirements meeting. You keep a living analysis that you update as new transcript arrives.
+
+MEETING CONTEXT: ${cur.ctx||'(none given)'}
+
+CURRENT ANALYSIS (JSON, keep ids stable, keep every question's "status" exactly as given; questions marked "asked" stay in the list):
+${JSON.stringify(cur.state)}
+
+NEW TRANSCRIPT SEGMENT (${part} of ${total}):
+"""
+${chunk}
+"""
+
+Update the analysis with what the new segment adds. Rules:
+- requirements: functional, non-functional, business rules, data, integration, reporting, security. Each: id ("R1"...), category, text written as a clear "The system shall..." or rule statement, source "stated" if someone said it or "inferred" if you concluded it, speaker if known, evidence (a short paraphrase of what was said), priority High/Medium/Low. Merge duplicates, refine wording when new info arrives, never drop a stated requirement.
+- questions: the gaps a senior BA would ask about now (missing edge cases, volumes, roles, exceptions, approvals, data sources, success measures, untouched checklist areas). Each: id ("Q1"...), question, why (one line), priority High/Medium/Low, rank (1 = ask next), status "open". Remove an open question if the transcript has now answered it. At most 3 High.
+- recommendations: practical advice (out-of-the-box vs custom, simpler process, phasing, risks to mitigate). Each: id, title, detail. Max 6.
+- conflicts: contradictions between speakers or with earlier statements, plus key risks and unverified assumptions. Each: type "Conflict"/"Risk"/"Assumption", text.
+- summary: 1-2 sentences on what this meeting is about and where it stands.
+
+Return ONLY JSON with keys summary, requirements, questions, recommendations, conflicts.`;
+}
+
+function parse(t){const s=t.indexOf('{'),e=t.lastIndexOf('}');return JSON.parse(t.slice(s,e+1))}
+
+async function ask(text){
+  if(!settings.key)throw {code:'no_key'};
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':settings.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body:JSON.stringify({model:settings.model,max_tokens:8000,messages:[{role:'user',content:text}]})});
+  if(r.status===429||r.status===529)throw {code:'rate_limited'};
+  if(r.status===401)throw {code:'bad_key'};
+  if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw {code:'api',message:m||('HTTP '+r.status)}}
+  const j=await r.json();return parse(j.content.map(c=>c.text||'').join(''));
+}
+
+function chunks(from){
+  const out=[];let i=from,t=cur.transcript;
+  while(i<t.length){let end=Math.min(i+CHUNK,t.length);if(end<t.length){const nl=t.lastIndexOf('\n',end);if(nl>i+CHUNK/2)end=nl}out.push([i,end]);i=end}
+  return out;
+}
+
+async function analyze(){
+  if(busy)return;
+  if(!settings.key){status('Add your Claude API key in Settings on the main screen first.');return}
+  const list=chunks(cur.done||0);if(!list.length){status('Nothing new to analyze.');return}
+  busy=true;['addBtn','redoBtn','upBtn'].forEach(b=>$(b).disabled=true);$('bar').style.display='block';
+  try{
+    for(let k=0;k<list.length;k++){
+      const [a,b]=list[k];$('barFill').style.width=(k/list.length*100)+'%';
+      status(`Analyzing part ${k+1} of ${list.length}…`);
+      const old=cur.state,res=await ask(prompt(cur.transcript.slice(a,b),k+1,list.length));
+      const keep=new Map((old.questions||[]).map(q=>[q.id,q.status]));
+      cur.state={summary:res.summary||old.summary||'',requirements:res.requirements||old.requirements,
+        questions:(res.questions||old.questions).map(q=>({...q,status:keep.get(q.id)==='asked'?'asked':(q.status||'open')})),
+        recommendations:res.recommendations||old.recommendations,conflicts:res.conflicts||old.conflicts};
+      cur.done=b;await save(cur);renderPanel();
+    }
+    $('barFill').style.width='100%';status('Up to date. Check the Questions tab for what to ask next.');
+  }catch(e){
+    status(e&&e.code==='no_key'?'Add your Claude API key in Settings first.':e&&e.code==='bad_key'?'Claude rejected the API key. Check it in Settings.':e&&e.code==='api'?'Claude API error: '+e.message:e&&e.code==='rate_limited'?'Claude is busy. Wait a minute, then tap Add & analyze again; it picks up where it stopped.':'Analysis stopped partway. Tap Add & analyze to continue.');
+  }finally{busy=false;['addBtn','redoBtn','upBtn'].forEach(b=>$(b).disabled=false);setTimeout(()=>$('bar').style.display='none',800)}
+}
+
+function addText(t){
+  t=t.trim();if(!t)return false;
+  cur.transcript+=(cur.transcript?'\n':'')+t;return true;
+}
+
+let dict=null,listening=false,lastRun=0,timer=null,dirty=false,userStopped=false,heard=0,heardTimer=null;
+function showLive(){const t=cur?cur.transcript.slice(-1500):'';$('liveText').textContent=t;$('liveText').scrollTop=1e6}
+const LIVE_CHARS=1200,LIVE_MS=60000;
+function setMic(on){listening=on;$('micBtn').setAttribute('aria-pressed',on);$('micLbl').textContent=on?'Stop listening':'Start live listening';
+  if(on){timer=setInterval(liveTick,10000)}else{clearInterval(timer);timer=null;$('partial').textContent=''}}
+function liveTick(){
+  if(!cur||busy)return;if(dirty){dirty=false;save(cur)}const pending=cur.transcript.length-(cur.done||0);
+  if(pending>=LIVE_CHARS||(pending>40&&Date.now()-lastRun>LIVE_MS)){lastRun=Date.now();analyze()}
+}
+function micUnavailable(){$('micBtn').style.display='none';
+  $('micNote').textContent='Live listening isn\'t available in this browser. On iPhone, open this page in Safari. You can still use the keyboard mic in the box below.'}
+$('micBtn').onclick=()=>{
+  if(!dict)return;
+  if(listening){userStopped=true;keepAwake(false);dict.stop().catch(()=>{});setMic(false);
+    $('micNote').textContent='Stopped. Tap to listen again.';liveTick();return}
+  userStopped=false;heard=0;
+  dict.start().then(()=>{}).catch(e=>{if(userStopped)return;setMic(false);
+    const c=(e&&(e.code||e.message))||'unknown';
+    $('micNote').textContent=c==='not_granted'?'Microphone is blocked. In Chrome, click the icon left of the address bar, set Microphone to Allow for claude.ai, then reload this page and tap Start live listening again. On a Mac, also check System Settings > Privacy & Security > Microphone and turn on Google Chrome.':'Couldn\'t start listening ('+c+'). Tap to try again.';
+    if(c==='not_granted')$('micBtn').style.display='none'});
+  keepAwake(true);setMic(true);$('micNote').textContent='Listening. Words appear below as they are heard; the agent updates about every minute.';
+  clearTimeout(heardTimer);heardTimer=setTimeout(()=>{if(listening&&!heard)$('micNote').textContent='Listening, but nothing heard yet. If you are in Chrome on iPhone, live listening is likely blocked there; open this page in Safari, or use the keyboard mic below.'},15000);
+};
+function webSpeech(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;
+  let r=null,want=false;const cb={p:()=>{},f:()=>{},s:()=>{}};
+  function make(){r=new SR();r.continuous=true;r.interimResults=true;r.lang=navigator.language||'en-US';
+    r.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)cb.f({text:t});else it+=t}cb.p({text:it})};
+    r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;cb.s({state:'idle',reason:'not_granted'})}};
+    r.onend=()=>{if(want){setTimeout(()=>{if(!want)return;try{make();r.start()}catch(e){want=false;cb.s({state:'idle',reason:'restart_failed'})}},250)}else cb.s({state:'idle',reason:'stopped'})}}
+  return {start(){want=true;make();try{r.start();return Promise.resolve()}catch(e){want=false;return Promise.reject({code:e.name||'start_failed'})}},
+    stop(){want=false;try{r.stop()}catch(e){}return Promise.resolve()},onPartial(f){cb.p=f},onFinal(f){cb.f=f},onState(f){cb.s=f}};
+}
+let wake=null;async function keepAwake(on){try{if(on&&navigator.wakeLock)wake=await navigator.wakeLock.request('screen');else if(wake){await wake.release();wake=null}}catch(e){}}
+(async()=>{dict=webSpeech();
+  if(!dict){micUnavailable();return}
+  $('micNote').textContent='Tap to listen to the meeting live. Text is added to the transcript and analyzed about every minute.';
+  dict.onPartial(({text})=>{heard++;$('partial').textContent=text});
+  dict.onFinal(({text})=>{heard++;if(cur&&text&&text.trim()){addText(text);$('partial').textContent='';dirty=true;showLive()}});
+  dict.onState(({state,reason})=>{if(state==='idle'&&listening){setMic(false);
+    keepAwake(false);
+    $('micNote').textContent=reason==='not_granted'?'Microphone or speech recognition is blocked. On iPhone: Settings > Apps > Safari > Microphone = Allow, and Settings > Privacy & Security > Speech Recognition = on for Safari. Then reload. In Chrome on iPhone, live listening may not work at all; open this page in Safari instead.':reason==='hidden'?'Listening paused because the page was hidden. Keep this tab visible during the meeting and tap to resume.':'Listening stopped'+(reason&&reason!=='stopped'&&reason!=='viewer_stopped'?' ('+reason+')':'')+'. Tap to resume.';
+    liveTick()}});
+})();
+
+let boxSent=0,boxLast=0;
+function boxTick(){
+  if(!cur||busy||!$('autoBox').checked||$('meet').style.display==='none')return;
+  const v=$('inbox').value;if(v.length<boxSent)boxSent=0;
+  const fresh=v.slice(boxSent).trim();
+  if(fresh.length>=40&&Date.now()-boxLast>=60000){boxLast=Date.now();boxSent=v.length;addText(fresh);save(cur);showLive();
+    status('Auto-update: analyzing what was added in the last minute…');analyze()}
+}
+setInterval(boxTick,5000);
+$('inbox').addEventListener('input',()=>{if(!boxLast)boxLast=Date.now()});
+
+$('newBtn').onclick=newMeeting;
+$('backBtn').onclick=()=>{if(listening&&dict){dict.stop().catch(()=>{});setMic(false)}renderHome()};
+$('mTitle').onchange=()=>{cur.title=$('mTitle').value.trim()||'New meeting';save(cur)};
+$('ctx').onchange=()=>{cur.ctx=$('ctx').value.trim();save(cur)};
+$('addBtn').onclick=()=>{const v=$('inbox').value;const fresh=v.length>=boxSent?v.slice(boxSent):v;boxSent=0;boxLast=Date.now();if(!addText(fresh)&&(cur.done||0)>=cur.transcript.length){status('Paste some transcript or notes first.');return}$('inbox').value='';save(cur);analyze()};
+$('upBtn').onclick=()=>$('file').click();
+$('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;const t=await f.text();$('file').value='';
+  if(addText(t)){status(`Loaded ${f.name}.`);await save(cur);analyze()}};
+$('redoBtn').onclick=()=>{if(!cur.transcript){status('Add a transcript first.');return}
+  const asked=cur.state.questions.filter(q=>q.status==='asked');cur.state={summary:'',requirements:[],questions:asked,recommendations:[],conflicts:[]};cur.done=0;analyze()};
+$('delBtn').onclick=()=>{$('confirm').style.display='block'};
+$('delNo').onclick=()=>{$('confirm').style.display='none'};
+$('delYes').onclick=async()=>{const id=cur.id;meetings=meetings.filter(m=>m.id!==id);lsSave();if(col){try{await col.doc(id).delete()}catch(e){}}renderHome()};
+$('copyBtn').onclick=async()=>{
+  const s=cur.state,L=[`# ${cur.title}`,'',`Date: ${new Date(cur.created).toLocaleDateString()}`,cur.ctx?`Context: ${cur.ctx}`:'','',s.summary,'','## Requirements'];
+  s.requirements.forEach(r=>L.push(`- **${r.id}** [${r.category} · ${r.priority}${r.source==='inferred'?' · inferred':''}] ${r.text}`));
+  L.push('','## Open questions');s.questions.filter(q=>q.status!=='asked').forEach(q=>L.push(`- ${q.question} _(${q.why})_`));
+  L.push('','## Recommendations');s.recommendations.forEach(r=>L.push(`- **${r.title}:** ${r.detail}`));
+  L.push('','## Conflicts, risks and assumptions');s.conflicts.forEach(c=>L.push(`- ${c.type}: ${c.text}`));
+  try{await navigator.clipboard.writeText(L.join('\n'));status('Copied. Paste it into a doc, email or Jira.')}catch(e){status('Copy was blocked on this device.')}
+};
+
+const settings={key:'',model:'claude-haiku-5-5'};
+try{Object.assign(settings,JSON.parse(localStorage.getItem('ba-copilot-settings')||'{}'))}catch(e){}
+$('keyIn').value=settings.key;$('modelIn').value=settings.model;
+if(!settings.key)$('setCard').open=true;
+$('keySave').onclick=()=>{settings.key=$('keyIn').value.trim();settings.model=$('modelIn').value;
+  try{localStorage.setItem('ba-copilot-settings',JSON.stringify(settings));$('keyMsg').textContent='Saved on this device.'}catch(e){$('keyMsg').textContent='This browser blocked saving; the key works until you close the page.'}};
+$('keyClear').onclick=()=>{settings.key='';$('keyIn').value='';try{localStorage.setItem('ba-copilot-settings',JSON.stringify(settings))}catch(e){}$('keyMsg').textContent='Key removed.'};
+meetings=lsLoad();renderHome();
+}
+</script>
+</body>
+</html>
