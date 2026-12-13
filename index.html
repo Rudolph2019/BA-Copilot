@@ -288,7 +288,7 @@ details summary{list-style:none}details summary::-webkit-details-marker{display:
         <div class="card mini" id="diaMini">
           <div class="hd"><b id="diaMiniT">Process diagram</b><span class="small">New steps glow as they're added</span></div>
           <div class="dia" id="diaMiniD"></div>
-          <div class="row" style="margin-top:10px"><button type="button" data-walk="diaMiniD" id="miniWalk">▶ Walk through</button><button type="button" id="miniLucid">Copy for Lucidchart</button><a class="btnlink" id="miniLucidOpen" href="https://lucid.app/lucidchart" target="_blank" rel="noopener">Open Lucidchart</a></div>
+          <div class="row" style="margin-top:10px"><button type="button" data-walk="diaMiniD" id="miniWalk">▶ Walk through</button><button type="button" id="miniExport">Export video</button><button type="button" id="miniLucid">Copy for Lucidchart</button><a class="btnlink" id="miniLucidOpen" href="https://lucid.app/lucidchart" target="_blank" rel="noopener">Open Lucidchart</a></div>
           <p class="hint" id="lucidMsg"></p>
         </div>
       </div>
@@ -423,8 +423,8 @@ function secHtml(tab){
     const qa=st.questions.filter(q=>q.status==='answered').sort((a,b)=>(a.answeredAt||0)-(b.answeredAt||0));
     h+=qa.length?qa.map(q=>`<div class="item"><div class="qt"><b>Q:</b> ${esc(q.question)}</div><p style="margin:6px 0 0"><b>A:</b> ${esc(q.answer)}</p>${q.answeredBy?`<div class="why">${esc(q.answeredBy)}</div>`:''}</div>`).join(''):none('When a question is asked and answered in the meeting, the AI logs the answer here and adds it to your notes.');
   }else if(tab==='dia'){
-    if(st.diagramCurrent&&st.diagramCurrent.mermaid)h+=`<h3 style="margin:4px 0 10px">Current state: ${esc(st.diagramCurrent.title||'How it works today')}</h3><div id="dia2" class="dia"><p class="small">Drawing…</p></div><div class="row" style="margin-top:8px"><button type="button" data-walk="dia2">▶ Walk through</button><button type="button" data-lucid="current">${STANDALONE?'Copy for Lucidchart':'Send to Lucidchart'}</button>${lucidLink('current')}</div><h3 style="margin:18px 0 0">Future state</h3>`;
-    h+=st.diagram&&st.diagram.mermaid?`<h3 style="margin:4px 0 10px">${esc(st.diagram.title||'Process flow')}</h3><div id="dia" class="dia"><p class="small">Drawing…</p></div><div class="row" style="margin-top:8px"><button type="button" data-walk="dia">▶ Walk through</button><button type="button" data-lucid="future">${STANDALONE?'Copy for Lucidchart':'Send to Lucidchart'}</button>${lucidLink('future')}</div><p class="small">${STANDALONE?'In Lucidchart, paste onto the canvas to get an editable diagram.':'Creates an editable Lucidchart document in your Lucid account.'} Obsidian notes include it as a live Mermaid diagram.</p>`:(none('Once the process comes up in the conversation, the AI draws current- and future-state diagrams here.')+'<button type="button" class="pri" data-draw="1">Draw diagram now</button>');
+    if(st.diagramCurrent&&st.diagramCurrent.mermaid)h+=`<h3 style="margin:4px 0 10px">Current state: ${esc(st.diagramCurrent.title||'How it works today')}</h3><div id="dia2" class="dia"><p class="small">Drawing…</p></div><div class="row" style="margin-top:8px"><button type="button" data-walk="dia2">▶ Walk through</button><button type="button" data-export="current:video">Export video</button><button type="button" data-export="current:gif">Export GIF</button><button type="button" data-lucid="current">${STANDALONE?'Copy for Lucidchart':'Send to Lucidchart'}</button>${lucidLink('current')}</div><h3 style="margin:18px 0 0">Future state</h3>`;
+    h+=st.diagram&&st.diagram.mermaid?`<h3 style="margin:4px 0 10px">${esc(st.diagram.title||'Process flow')}</h3><div id="dia" class="dia"><p class="small">Drawing…</p></div><div class="row" style="margin-top:8px"><button type="button" data-walk="dia">▶ Walk through</button><button type="button" data-export="future:video">Export video</button><button type="button" data-export="future:gif">Export GIF</button><button type="button" data-lucid="future">${STANDALONE?'Copy for Lucidchart':'Send to Lucidchart'}</button>${lucidLink('future')}</div><p class="small">${STANDALONE?'In Lucidchart, paste onto the canvas to get an editable diagram.':'Creates an editable Lucidchart document in your Lucid account.'} Obsidian notes include it as a live Mermaid diagram.</p>`:(none('Once the process comes up in the conversation, the AI draws current- and future-state diagrams here.')+'<button type="button" class="pri" data-draw="1">Draw diagram now</button>');
   }else if(tab==='da'){
     h+='<h3 style="margin:4px 0">Decisions</h3>'+(st.decisions.length?st.decisions.map(d=>`<div class="item"><span class="tag">${esc(d.id)}</span>${esc(d.text)}${d.by?`<div class="why">${esc(d.by)}</div>`:''}</div>`).join(''):none('Agreements show up here as they happen.'));
     h+='<h3 style="margin:18px 0 4px">Action items</h3>'+(st.actions.length?st.actions.map(a=>`<div class="item act ${a.done?'done':''}"><input type="checkbox" data-a="${esc(a.id)}" ${a.done?'checked':''} aria-label="Mark done"><div><div class="at">${esc(a.task)}</div><div class="why">${esc(a.owner||'Owner not set')}${a.due?' · due '+esc(a.due):''}</div></div></div>`).join(''):none('Commitments like "I\'ll send the file Friday" show up here with owner and date.'));
@@ -497,6 +497,7 @@ function renderPanel(){
   if($('dia2'))drawDiagram($('dia2'),st.diagramCurrent.mermaid);
   D.querySelectorAll('[data-a]').forEach(cb=>cb.onchange=()=>{const a=cur.state.actions.find(x=>x.id===cb.dataset.a);if(a){a.done=cb.checked;save(cur);renderPanel()}});
   D.querySelectorAll('[data-draw]').forEach(b=>b.onclick=()=>genDiagram(false));
+  D.querySelectorAll('[data-export]').forEach(b=>b.onclick=()=>{const [k,t]=b.dataset.export.split(':');exportWalk(k,t)});
   D.querySelectorAll('[data-walk]').forEach(b=>b.onclick=()=>walk($(b.dataset.walk),b));
   D.querySelectorAll('[data-lucid]').forEach(b=>b.onclick=()=>lucidSend(b.dataset.lucid));
   renderMini();
@@ -700,6 +701,14 @@ function renderCov(){
   el.innerHTML=`<div class="hd">Coverage<span class="small">${n} of ${areas().length} areas</span></div><div class="meter"><i style="width:${n/areas().length*100}%"></i></div>`+(miss.length?'<div class="small" style="margin-bottom:6px">Not covered yet:</div><div class="chips">'+miss.map(([k,l])=>`<span class="chip ${st.coverage[k]||'missing'}">${l}</span>`).join('')+'</div>':'<div class="small">Every area has come up.</div>');
 }
 async function copyText(t,msg){try{await navigator.clipboard.writeText(t);status(msg)}catch(e){status('Copy was blocked on this device.')}}
+async function saveFile(blob,name,msg){
+  if(STANDALONE){const file=new File([blob],name,{type:blob.type});
+    try{if(navigator.canShare&&navigator.canShare({files:[file]})&&/iP(hone|ad|od)|Android/.test(navigator.userAgent)){await navigator.share({files:[file],title:name});status(msg);return}}catch(e){if(e&&e.name==='AbortError'){status('Not saved.');return}}
+    return dl(blob,name,msg)}
+  try{const d=await claude.use('downloads');if(!d){status('Saving files isn\'t available here. Use the GitHub version to export.');return}
+    await d.save({filename:name,data:blob});status(msg)}
+  catch(e){status(e&&e.code==='declined'?'Not saved.':'Could not save the file ('+(e&&e.code||'error')+').')}
+}
 function dl(blob,name,msg){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();status(msg)}
 function brief(){const st=cur.state;return JSON.stringify({title:cur.title,project:cur.project,context:cur.ctx,date:new Date(cur.created).toDateString(),summary:st.summary,decisions:st.decisions,actions:st.actions,answered:st.questions.filter(q=>q.status==='answered').map(q=>({q:q.question,a:q.answer})),open:st.questions.filter(q=>q.status!=='answered').map(q=>q.question),requirements:st.requirements,vague:st.vague,risks:st.conflicts,people:st.people})}
 async function genStories(){
@@ -831,6 +840,69 @@ Write for sales users (not IT): 1) releaseNotes: what's new and why it matters, 
 $('seg').querySelectorAll('button').forEach(b=>b.onclick=()=>setView(b.dataset.v));
 $('techBtn').onclick=genTech;$('kitBtn').onclick=genKit;
 $('modeIn').onchange=()=>{cur.mode=$('modeIn').value;save(cur);renderPanel()};
+function flowOrder(root){
+  const nodes=[...root.querySelectorAll('g.node')];
+  const edges=[...root.querySelectorAll('.flowchart-link')].map(p=>{const m=(p.id||'').match(/L_(.+?)_(.+?)_\d+$/);return m?{p,from:m[1],to:m[2]}:null}).filter(Boolean);
+  const byKey=new Map(nodes.map(g=>[nodeKey(g),g]));const indeg=new Map(nodes.map(g=>[nodeKey(g),0]));edges.forEach(e=>indeg.set(e.to,(indeg.get(e.to)||0)+1));
+  const order=[],seen=new Set(),q=nodes.length?[nodeKey(nodes[0])].concat(nodes.map(nodeKey).filter(k=>!indeg.get(k))):[];
+  while(q.length){const k=q.shift();if(seen.has(k)||!byKey.has(k))continue;seen.add(k);order.push(k);edges.filter(e=>e.from===k).forEach(e=>q.push(e.to))}
+  nodes.forEach(g=>{const k=nodeKey(g);if(!seen.has(k)){seen.add(k);order.push(k)}});
+  return {order,byKey,edges,nodes};
+}
+function svgImage(svgEl,stepKey,prevKey,w){
+  const c=svgEl.cloneNode(true);c.removeAttribute('style');
+  const vb=(c.getAttribute('viewBox')||'0 0 800 600').split(/[ ,]+/).map(Number);c.setAttribute('width',w);c.setAttribute('height',Math.round(w*vb[3]/vb[2]));
+  const F=flowOrder(c);
+  if(stepKey){F.nodes.forEach(g=>{if(nodeKey(g)!==stepKey)g.setAttribute('opacity','0.28');else g.querySelectorAll(':scope>rect,:scope>polygon,:scope>path,:scope>circle').forEach(x=>x.setAttribute('style','fill:#dbe7ff !important;stroke:#1d4ed8 !important;stroke-width:3px !important'))});
+    F.edges.forEach(e=>{if(e.to===stepKey&&e.from===prevKey)e.p.setAttribute('style','stroke:#1d4ed8 !important;stroke-width:3px !important;fill:none');else if(e.to!==stepKey)e.p.setAttribute('opacity','0.3')})}
+  const url='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(c));
+  return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=url});
+}
+let exporting=false;
+async function exportWalk(kind,type){
+  if(exporting)return;const st=cur.state,dg=kind==='current'?st.diagramCurrent:st.diagram;if(!dg||!dg.mermaid){status('No diagram to export yet.');return}
+  exporting=true;status('Preparing the '+(type==='gif'?'GIF':'video')+'… keep this screen open.');
+  try{
+    const holder=document.createElement('div');holder.innerHTML=await renderSvg(dg.mermaid);const svg=holder.querySelector('svg');
+    const F=flowOrder(svg),W=type==='gif'?720:1080,PAD=Math.round(W*0.05),HEAD=Math.round(W*0.11),FOOT=Math.round(W*0.12);
+    const vb=(svg.getAttribute('viewBox')||'0 0 800 600').split(/[ ,]+/).map(Number);let dw=W-PAD*2,dh=dw*vb[3]/vb[2];const maxH=W*1.25;if(dh>maxH){dh=maxH;dw=dh*vb[2]/vb[3]}
+    const H=Math.round((HEAD+dh+FOOT+PAD)/2)*2,iw=Math.round(dw);
+    const title=(kind==='current'?'Current state':'Future state')+(dg.title?': '+dg.title:''),sub=cur.title||'';
+    const steps=[{img:await svgImage(svg,null,null,iw),cap:'Process overview',hold:1800}];
+    for(let i=0;i<F.order.length;i++){const k=F.order[i],g=F.byKey.get(k);steps.push({img:await svgImage(svg,k,F.order[i-1],iw),cap:(i+1)+' of '+F.order.length+': '+((g&&g.textContent)||'').trim(),hold:1700})}
+    steps.push({img:steps[0].img,cap:'End of process',hold:2200});
+    const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+    const paint=(st1,a=1,st0=null)=>{x.fillStyle='#ffffff';x.fillRect(0,0,W,H);
+      x.fillStyle='#1d4ed8';x.fillRect(0,0,W,Math.round(W*0.008));
+      x.fillStyle='#0f172a';x.font='600 '+Math.round(W*0.034)+'px Inter,system-ui,sans-serif';x.fillText(title,PAD,HEAD*0.55,W-PAD*2);
+      x.fillStyle='#5b6576';x.font=Math.round(W*0.022)+'px Inter,system-ui,sans-serif';x.fillText(sub,PAD,HEAD*0.85,W-PAD*2);
+      const ox=(W-iw)/2;if(st0){x.globalAlpha=1-a;x.drawImage(st0.img,ox,HEAD,iw,dh)}x.globalAlpha=st0?a:1;x.drawImage(st1.img,ox,HEAD,iw,dh);x.globalAlpha=1;
+      x.fillStyle='#eaf0ff';x.fillRect(0,H-FOOT,W,FOOT);x.fillStyle='#1d4ed8';x.font='600 '+Math.round(W*0.03)+'px Inter,system-ui,sans-serif';x.fillText(st1.cap,PAD,H-FOOT/2+W*0.01,W-PAD*2-W*0.18);
+      x.fillStyle='#5b6576';x.font=Math.round(W*0.018)+'px Inter,system-ui,sans-serif';x.textAlign='right';x.fillText('BA Copilot',W-PAD,H-FOOT/2+W*0.008);x.textAlign='left'};
+    const base=(cur.title||'Meeting').replace(/[^\w\- ]+/g,'').trim()+' '+(kind==='current'?'current':'future')+' state';
+    if(type==='gif'){
+      let G;try{G=await import('https://cdn.jsdelivr.net/npm/gifenc@1.0.3/dist/gifenc.esm.js')}catch(e){throw {message:'could not load the GIF encoder'}}
+      const enc=G.GIFEncoder();
+      for(let i=0;i<steps.length;i++){paint(steps[i]);const d=x.getImageData(0,0,W,H).data,pal=G.quantize(d,256),ix=G.applyPalette(d,pal);enc.writeFrame(ix,W,H,{palette:pal,delay:steps[i].hold});status('Building GIF… '+Math.round((i+1)/steps.length*100)+'%');await new Promise(r=>setTimeout(r,0))}
+      enc.finish();await saveFile(new Blob([enc.bytes()],{type:'image/gif'}),base+'.gif','GIF ready. Drop it into Teams, email or a slide.');
+    }else{
+      if(!cv.captureStream||!window.MediaRecorder){status('This browser can\'t record video. Try Export GIF instead.');return}
+      const mime=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))||'';
+      paint(steps[0]);const stream=cv.captureStream(30),rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:4e6}:{}),chunks=[];
+      rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};const done=new Promise(r=>rec.onstop=r);rec.start(250);
+      const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+      for(let i=0;i<steps.length;i++){
+        if(i>0){for(let t=1;t<=10;t++){paint(steps[i],t/10,steps[i-1]);await sleep(35)}}
+        const end=Date.now()+steps[i].hold;while(Date.now()<end){paint(steps[i]);await sleep(100)}
+        status('Recording video… '+Math.round((i+1)/steps.length*100)+'%');
+      }
+      rec.stop();await done;stream.getTracks().forEach(t=>t.stop());
+      const type2=(rec.mimeType||mime||'video/webm').split(';')[0],ext=type2.includes('mp4')?'mp4':'webm';
+      await saveFile(new Blob(chunks,{type:type2}),base+'.'+ext,'Video ready'+(ext==='webm'?' (WebM; plays in Chrome, Teams and most players)':'')+'.');
+    }
+  }catch(e){status('Could not export: '+(e&&e.message||'unknown error')+'. Try the other format.')}
+  finally{exporting=false}
+}
 let miniCode='',diagBusy=false,lastDiagTry=0;
 async function genDiagram(auto){
   if(diagBusy||!cur)return;const st=cur.state;
@@ -858,8 +930,8 @@ function renderMini(){
   const st=cur.state,dg=st.diagram&&st.diagram.mermaid?st.diagram:st.diagramCurrent&&st.diagramCurrent.mermaid?st.diagramCurrent:null;
   const box=$('diaMini');box.style.display='block';
   if(!dg){miniCode='';$('diaMiniT').textContent='Process diagram';$('diaMiniD').classList.remove('anim');$('diaMiniD').innerHTML=diagBusy?'<p class="small"><i class="spin"></i>Drawing the process…</p>':'<p class="small">The diagram appears once the process comes up. You can also draw it now from what has been captured.</p><button type="button" class="pri" id="drawNow" style="width:100%">Draw diagram now</button>';
-    if($('drawNow'))$('drawNow').onclick=()=>genDiagram(false);$('miniWalk').style.display='none';return}
-  $('miniWalk').style.display='';
+    if($('drawNow'))$('drawNow').onclick=()=>genDiagram(false);$('miniWalk').style.display='none';$('miniExport').style.display='none';return}
+  $('miniWalk').style.display='';$('miniExport').style.display='';
   box.style.display='block';$('diaMiniT').textContent=(dg===st.diagram?'Future state: ':'Current state: ')+(dg.title||'Process');
   const kind=dg===st.diagram?'future':'current';box.dataset.kind=kind;
   const l=cur.lucid&&cur.lucid[kind];const a=$('miniLucidOpen');a.href=l&&l.url?l.url:'https://lucid.app/lucidchart';a.textContent=l&&l.url?'Open in Lucid':'Open Lucidchart';
@@ -883,6 +955,7 @@ async function lucidSend(kind,auto){
 }
 function lucidAuto(){if(STANDALONE||!cur||!cur.autoLucid)return;const dg=cur.state.diagram;if(!dg||!dg.mermaid)return;
   const l=cur.lucid&&cur.lucid.future;if(l&&l.code===dg.mermaid)return;if(l&&Date.now()-l.at<300000)return;lucidSend('future',true)}
+$('miniExport').onclick=()=>exportWalk($('diaMini').dataset.kind||'future','video');
 $('miniLucid').onclick=()=>lucidSend($('diaMini').dataset.kind||'future');
 if($('autoLucid'))$('autoLucid').onchange=()=>{cur.autoLucid=$('autoLucid').checked;save(cur);if(cur.autoLucid)lucidAuto()};
 $('prepBtn').onclick=runPrep;
