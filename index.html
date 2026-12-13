@@ -143,6 +143,9 @@ textarea{min-height:130px;resize:vertical;line-height:1.5}
 .outbox h4{margin:12px 0 4px;font-size:14px}
 .outbox pre{white-space:pre-wrap;font:14px/1.55 inherit;font-family:inherit;background:var(--bg);border-radius:8px;padding:10px;margin:6px 0}
 .opt{border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:8px}
+.mini{margin:0 0 14px;padding:14px}
+.mini .hd{display:flex;justify-content:space-between;align-items:center;font-size:14px;margin-bottom:8px}
+.mini .dia{max-height:420px;overflow:auto}
 .ask .hd{display:flex;justify-content:space-between;gap:10px;align-items:center;font-weight:600;font-size:14px;color:var(--acc)}
 .ask .hd span{font-weight:400;font-size:12px;color:var(--mute)}
 .ask ol{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:8px}
@@ -268,6 +271,12 @@ details summary{list-style:none}details summary::-webkit-details-marker{display:
       <div class="side">
         <div class="ask" id="askNext" aria-live="polite"></div>
         <div class="cov" id="covMini"></div>
+        <div class="card mini" id="diaMini" style="display:none">
+          <div class="hd"><b id="diaMiniT">Process diagram</b><span class="small">Updates live</span></div>
+          <div class="dia" id="diaMiniD"></div>
+          <div class="row" style="margin-top:10px"><button type="button" id="miniLucid">Copy for Lucidchart</button><a class="btnlink" id="miniLucidOpen" href="https://lucid.app/lucidchart" target="_blank" rel="noopener">Open Lucidchart</a></div>
+          <p class="hint" id="lucidMsg"></p>
+        </div>
       </div>
       <details class="card inCard" id="inCard">
         <summary><h3>Type, paste or upload</h3><span class="hint">Keyboard dictation, captions or a transcript file</span></summary>
@@ -384,7 +393,7 @@ function openMeeting(id){
   $('mTitle').value=cur.title;$('ctx').value=cur.ctx||'';$('inbox').value='';$('confirm').style.display='none';
   status(cur.transcript?`${cur.transcript.length.toLocaleString()} characters of transcript analyzed so far.`:'');
   view=!cur.transcript&&!cur.state.questions.length?'setup':'live';atab='g_req';dtab='d_notes';$('inCard').open=false;
-  boxSent=0;boxLast=0;renderPanel();renderTech();renderKit();$('techIn').value='';if(typeof showLive==='function')showLive();window.scrollTo(0,0);
+  miniCode='';boxSent=0;boxLast=0;renderPanel();renderTech();renderKit();$('techIn').value='';if(typeof showLive==='function')showLive();window.scrollTo(0,0);
 }
 
 function status(t){$('status').textContent=t}
@@ -400,8 +409,8 @@ function secHtml(tab){
     const qa=st.questions.filter(q=>q.status==='answered').sort((a,b)=>(a.answeredAt||0)-(b.answeredAt||0));
     h+=qa.length?qa.map(q=>`<div class="item"><div class="qt"><b>Q:</b> ${esc(q.question)}</div><p style="margin:6px 0 0"><b>A:</b> ${esc(q.answer)}</p>${q.answeredBy?`<div class="why">${esc(q.answeredBy)}</div>`:''}</div>`).join(''):none('When a question is asked and answered in the meeting, the AI logs the answer here and adds it to your notes.');
   }else if(tab==='dia'){
-    if(st.diagramCurrent&&st.diagramCurrent.mermaid)h+=`<h3 style="margin:4px 0 10px">Current state: ${esc(st.diagramCurrent.title||'How it works today')}</h3><div id="dia2" class="dia"><p class="small">Drawing…</p></div><h3 style="margin:18px 0 0">Future state</h3>`;
-    h+=st.diagram&&st.diagram.mermaid?`<h3 style="margin:4px 0 10px">${esc(st.diagram.title||'Process flow')}</h3><div id="dia" class="dia"><p class="small">Drawing…</p></div><p class="small">Exports to Obsidian as a live Mermaid diagram.</p>`:none('Once the process comes up in the conversation, the AI draws a flow diagram here.');
+    if(st.diagramCurrent&&st.diagramCurrent.mermaid)h+=`<h3 style="margin:4px 0 10px">Current state: ${esc(st.diagramCurrent.title||'How it works today')}</h3><div id="dia2" class="dia"><p class="small">Drawing…</p></div><div class="row" style="margin-top:8px"><button type="button" data-lucid="current">${STANDALONE?'Copy for Lucidchart':'Send to Lucidchart'}</button>${lucidLink('current')}</div><h3 style="margin:18px 0 0">Future state</h3>`;
+    h+=st.diagram&&st.diagram.mermaid?`<h3 style="margin:4px 0 10px">${esc(st.diagram.title||'Process flow')}</h3><div id="dia" class="dia"><p class="small">Drawing…</p></div><div class="row" style="margin-top:8px"><button type="button" data-lucid="future">${STANDALONE?'Copy for Lucidchart':'Send to Lucidchart'}</button>${lucidLink('future')}</div><p class="small">${STANDALONE?'In Lucidchart, paste onto the canvas to get an editable diagram.':'Creates an editable Lucidchart document in your Lucid account.'} Obsidian notes include it as a live Mermaid diagram.</p>`:none('Once the process comes up in the conversation, the AI draws a flow diagram here.');
   }else if(tab==='da'){
     h+='<h3 style="margin:4px 0">Decisions</h3>'+(st.decisions.length?st.decisions.map(d=>`<div class="item"><span class="tag">${esc(d.id)}</span>${esc(d.text)}${d.by?`<div class="why">${esc(d.by)}</div>`:''}</div>`).join(''):none('Agreements show up here as they happen.'));
     h+='<h3 style="margin:18px 0 4px">Action items</h3>'+(st.actions.length?st.actions.map(a=>`<div class="item act ${a.done?'done':''}"><input type="checkbox" data-a="${esc(a.id)}" ${a.done?'checked':''} aria-label="Mark done"><div><div class="at">${esc(a.task)}</div><div class="why">${esc(a.owner||'Owner not set')}${a.due?' · due '+esc(a.due):''}</div></div></div>`).join(''):none('Commitments like "I\'ll send the file Friday" show up here with owner and date.'));
@@ -473,6 +482,8 @@ function renderPanel(){
   if($('dia'))drawDiagram($('dia'),st.diagram.mermaid);
   if($('dia2'))drawDiagram($('dia2'),st.diagramCurrent.mermaid);
   D.querySelectorAll('[data-a]').forEach(cb=>cb.onchange=()=>{const a=cur.state.actions.find(x=>x.id===cb.dataset.a);if(a){a.done=cb.checked;save(cur);renderPanel()}});
+  D.querySelectorAll('[data-lucid]').forEach(b=>b.onclick=()=>lucidSend(b.dataset.lucid));
+  renderMini();
   if($('storyBtn'))$('storyBtn').onclick=genStories;
   D.querySelectorAll('.jkey').forEach(i=>i.onchange=()=>{const x=(cur.stories||[]).find(y=>y.id===i.dataset.s);if(x){x.key=i.value.trim().toUpperCase();i.value=x.key;save(cur)}});
   D.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{traceFilter=b.dataset.f;renderPanel()});
@@ -595,6 +606,7 @@ async function analyze(){
         for(const r of cur.state.requirements)if(ot.has(r.id)&&ot.get(r.id)!==r.text&&cur.stories.some(x=>(x.reqs||[]).includes(r.id)))cur.stale[r.id]=true}
       cur.done=b;lastUpd=Date.now();await save(cur);renderPanel();
     }
+    lucidAuto();
     $('barFill').style.width='100%';status('Up to date. '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}));
   }catch(e){
     status(e&&e.code==='no_key'?'Add your Claude API key in Settings first.':e&&e.code==='bad_key'?'Claude rejected the API key. Check it in Settings.':e&&e.code==='api'?'Claude API error: '+e.message:e&&e.code==='rate_limited'?'Claude is busy. Wait a minute, then tap Add & analyze again; it picks up where it stopped.':'Analysis stopped partway. Tap Add & analyze to continue.');
@@ -802,6 +814,36 @@ Write for sales users (not IT): 1) releaseNotes: what's new and why it matters, 
 $('seg').querySelectorAll('button').forEach(b=>b.onclick=()=>setView(b.dataset.v));
 $('techBtn').onclick=genTech;$('kitBtn').onclick=genKit;
 $('modeIn').onchange=()=>{cur.mode=$('modeIn').value;save(cur);renderPanel()};
+let miniCode='';
+function lucidLink(kind){const l=cur.lucid&&cur.lucid[kind];return l&&l.url?`<a class="btnlink" href="${esc(l.url)}" target="_blank" rel="noopener">Open in Lucid</a>`:'<a class="btnlink" href="https://lucid.app/lucidchart" target="_blank" rel="noopener">Open Lucidchart</a>'}
+function renderMini(){
+  const st=cur.state,dg=st.diagram&&st.diagram.mermaid?st.diagram:st.diagramCurrent&&st.diagramCurrent.mermaid?st.diagramCurrent:null;
+  const box=$('diaMini');if(!dg){box.style.display='none';miniCode='';return}
+  box.style.display='block';$('diaMiniT').textContent=(dg===st.diagram?'Future state: ':'Current state: ')+(dg.title||'Process');
+  const kind=dg===st.diagram?'future':'current';box.dataset.kind=kind;
+  const l=cur.lucid&&cur.lucid[kind];const a=$('miniLucidOpen');a.href=l&&l.url?l.url:'https://lucid.app/lucidchart';a.textContent=l&&l.url?'Open in Lucid':'Open Lucidchart';
+  if(dg.mermaid!==miniCode){miniCode=dg.mermaid;drawDiagram($('diaMiniD'),dg.mermaid)}
+  if($('autoLucid'))$('autoLucid').checked=!!cur.autoLucid;
+}
+let lucidBusy=false;
+async function lucidSend(kind,auto){
+  const st=cur.state,dg=kind==='current'?st.diagramCurrent:st.diagram;if(!dg||!dg.mermaid){status('No diagram yet.');return}
+  const title=(cur.title||'Meeting')+' – '+(kind==='current'?'Current state':'Future state')+(dg.title?': '+dg.title:'');
+  if(STANDALONE){copyText(dg.mermaid,'Diagram copied. In Lucidchart, open a document and paste onto the canvas (or use Diagram as code > Mermaid).');return}
+  if(lucidBusy)return;lucidBusy=true;const msg=$('lucidMsg');msg.textContent=auto?'Updating Lucid…':'Sending to Lucid…';
+  try{const m=await claude.use('mcp');if(!m)throw {code:'unavailable'};
+    let r;try{r=await m.callTool('Lucid','lucid_create_diagram_from_mermaid',{title,mermaid_markup:dg.mermaid,product:'lucidchart'})}catch(e){if(e&&e.code)throw e;throw e}
+    const txt=JSON.stringify(r&&(r.payload!==undefined?r.payload:r)),url=(txt.match(/https:\/\/lucid\.app\/[^"\s\\]+/)||[])[0];
+    cur.lucid=cur.lucid||{};cur.lucid[kind]={url:url||'',at:Date.now(),code:dg.mermaid,n:((cur.lucid[kind]||{}).n||0)+1};await save(cur);
+    msg.textContent=(auto?'Lucid updated ':'Sent to Lucid ')+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+(url?'.':'. Find it in your Lucid documents.');renderPanel();
+  }catch(e){const c=e&&e.code;msg.textContent=c==='server_not_connected'||c==='unavailable'?'Connect Lucid in Claude (Settings > Connectors), then try again. Copied the diagram so you can paste it instead.':c==='not_granted'?'Lucid access was declined. Copied the diagram so you can paste it instead.':'Lucid didn\'t accept the diagram ('+(c||'error')+'). Copied it so you can paste it instead.';
+    try{await navigator.clipboard.writeText(dg.mermaid)}catch(_){}}
+  finally{lucidBusy=false}
+}
+function lucidAuto(){if(STANDALONE||!cur||!cur.autoLucid)return;const dg=cur.state.diagram;if(!dg||!dg.mermaid)return;
+  const l=cur.lucid&&cur.lucid.future;if(l&&l.code===dg.mermaid)return;if(l&&Date.now()-l.at<300000)return;lucidSend('future',true)}
+$('miniLucid').onclick=()=>lucidSend($('diaMini').dataset.kind||'future');
+if($('autoLucid'))$('autoLucid').onchange=()=>{cur.autoLucid=$('autoLucid').checked;save(cur);if(cur.autoLucid)lucidAuto()};
 $('prepBtn').onclick=runPrep;
 $('mailBtn').onclick=genMail;
 $('mailSubj').oninput=$('mailBody').oninput=()=>{if(cur){cur.email={subject:$('mailSubj').value,body:$('mailBody').value};dirtyMail=true;setMailLink()}};
