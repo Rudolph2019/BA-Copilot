@@ -119,6 +119,30 @@ textarea{min-height:130px;resize:vertical;line-height:1.5}
 .story{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:10px}
 .story pre{white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,monospace;background:var(--bg);border-radius:8px;padding:10px;margin:8px 0 0}
 .grp{font-size:13px;font-weight:600;color:var(--mute);margin:18px 0 6px;text-transform:none}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:4px 0 12px}
+.stats div{background:var(--bg);border-radius:8px;padding:10px 12px}
+.stats span{display:block;font-size:12px;color:var(--mute)}
+.stats b{font-size:22px;font-weight:600}
+.stats b.bad{color:var(--bad)}
+.filt .chip{min-height:34px;cursor:pointer;background:none;font-size:13px}
+.filt .chip.on{border-color:var(--ink);color:var(--ink)}
+.trc{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:10px}
+.trc .th{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.trc .th b{font-weight:600;font-size:15px}
+.tl{display:grid;grid-template-columns:56px minmax(0,1fr);gap:8px;font-size:14px;margin-top:8px}
+.tl span{color:var(--mute);font-size:13px}
+.tl em{color:var(--mute)}
+.bdg{flex:none;font-size:12px;font-weight:500;padding:2px 8px;border-radius:6px;white-space:nowrap}
+.bdg.ok{background:light-dark(#e7f6ec,#11301d);color:light-dark(#067647,#6fd49a)}
+.bdg.bad{background:var(--bads);color:var(--bad)}
+.bdg.warn{background:var(--warns);color:var(--warn)}
+.pass{color:light-dark(#067647,#6fd49a)}.fail{color:var(--bad)}
+.stats.four{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:700px){.stats.four{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.outbox{margin-top:12px;border-top:1px solid var(--line);padding-top:12px}
+.outbox h4{margin:12px 0 4px;font-size:14px}
+.outbox pre{white-space:pre-wrap;font:14px/1.55 inherit;font-family:inherit;background:var(--bg);border-radius:8px;padding:10px;margin:6px 0}
+.opt{border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:8px}
 .ask .hd{display:flex;justify-content:space-between;gap:10px;align-items:center;font-weight:600;font-size:14px;color:var(--acc)}
 .ask .hd span{font-weight:400;font-size:12px;color:var(--mute)}
 .ask ol{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:8px}
@@ -163,6 +187,8 @@ details summary{list-style:none}details summary::-webkit-details-marker{display:
     <input id="proj" list="projList" placeholder="e.g. Carrier onboarding" autocomplete="off">
     <datalist id="projList"></datalist>
     <p class="small" style="margin:6px 0 12px">Meetings in the same project share memory: open questions carry forward and contradictions with earlier meetings get flagged.</p>
+    <label class="small" for="modeIn">Meeting type</label>
+    <select id="modeIn" style="margin-bottom:12px;min-height:44px"><option value="sales">D365 Sales (CRM discovery, fit/gap)</option><option value="general">General requirements</option></select>
     <label class="small" for="ctx">Context for the agent (system, who's in the room)</label>
     <input id="ctx" placeholder="e.g. D365 Sales, ops manager + 2 reps">
   </div>
@@ -198,6 +224,19 @@ details summary{list-style:none}details summary::-webkit-details-marker{display:
   <div class="tabs" role="tablist" id="tabs"></div>
   <div class="card" id="panel"></div>
 
+  <div class="card notes">
+    <h3>Explain to the business</h3>
+    <p class="small">Paste technical feedback from developers or Enterprise Applications. Get plain language with the options, effort and trade-offs, ready for stakeholders.</p>
+    <textarea id="techIn" placeholder="e.g. Plugin would need to run synchronously on opportunity update; async via Power Automate adds 1–2 min delay…" style="min-height:100px"></textarea>
+    <div class="row" style="margin-top:10px"><button class="pri" id="techBtn" type="button">Translate for the business</button></div>
+    <div id="techOut"></div>
+  </div>
+  <div class="card notes">
+    <h3>Adoption kit</h3>
+    <p class="small">Release notes, a quick-reference guide and a change announcement for users, built from the stories and decisions.</p>
+    <div class="row"><button class="pri" id="kitBtn" type="button">Build adoption kit</button></div>
+    <div id="kitOut"></div>
+  </div>
   <div class="card notes">
     <h3>Meeting notes</h3>
     <p class="small">Summary, Q&amp;A, requirements, open questions, recommendations, risks and the diagram in one note. Obsidian shows the diagram live.</p>
@@ -239,9 +278,11 @@ const LS='ba-copilot-meetings';
 
 const blank=()=>({id:'m'+Date.now().toString(36),title:'New meeting',ctx:'',transcript:'',done:0,created:Date.now(),
   state:emptyState(),project:'',prep:''});
-const AREAS=[['users_roles','Users & roles'],['process','Process steps'],['data','Data & fields'],['integrations','Integrations'],['reporting','Reporting'],['exceptions','Exceptions & edge cases'],['volumes','Volumes & timing'],['security','Security & access'],['nfr','Performance & availability'],['success','Success measures']];
-function emptyState(){return {summary:'',requirements:[],questions:[],recommendations:[],conflicts:[],diagram:{title:'',mermaid:''},decisions:[],actions:[],coverage:{},vague:[],people:[],glossary:[]}}
-function norm(m){const e=emptyState();m.state=Object.assign(e,m.state||{});for(const k of Object.keys(e))if(m.state[k]==null)m.state[k]=e[k];m.project=m.project||'';m.prep=m.prep||'';return m}
+const AREAS_GEN=[['users_roles','Users & roles'],['process','Process steps'],['data','Data & fields'],['integrations','Integrations'],['reporting','Reporting'],['exceptions','Exceptions & edge cases'],['volumes','Volumes & timing'],['security','Security & access'],['nfr','Performance & availability'],['success','Success measures']];
+const AREAS_SALES=[['users_roles','Users & security roles'],['lead_opp','Lead to opportunity'],['opp_close','Opportunity to close'],['accounts','Accounts & contacts'],['pipeline','Pipeline & forecasting'],['reporting','Reporting & dashboards'],['data_quality','Data quality & migration'],['integrations','Integrations'],['exceptions','Exceptions & edge cases'],['success','Success measures & adoption']];
+function areas(){return cur&&cur.mode==='general'?AREAS_GEN:AREAS_SALES}
+function emptyState(){return {summary:'',requirements:[],questions:[],recommendations:[],conflicts:[],diagram:{title:'',mermaid:''},diagramCurrent:{title:'',mermaid:''},decisions:[],actions:[],coverage:{},vague:[],people:[],glossary:[]}}
+function norm(m){const e=emptyState();m.state=Object.assign(e,m.state||{});for(const k of Object.keys(e))if(m.state[k]==null)m.state[k]=e[k];m.project=m.project||'';m.mode=m.mode||'sales';m.prep=m.prep||'';return m}
 
 function lsLoad(){try{return JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){return []}}
 function lsSave(){try{localStorage.setItem(LS,JSON.stringify(meetings))}catch(e){}}
@@ -277,28 +318,28 @@ function newMeeting(){const m=blank();meetings.push(m);save(m);openMeeting(m.id)
 
 function openMeeting(id){
   cur=meetings.find(m=>m.id===id);if(!cur)return;norm(cur);
-  $('proj').value=cur.project;$('prepIn').value=cur.prep;$('prepMsg').textContent='';$('prepCard').open=!cur.transcript&&!cur.state.questions.length;
+  $('proj').value=cur.project;$('modeIn').value=cur.mode;$('prepIn').value=cur.prep;$('prepMsg').textContent='';$('prepCard').open=!cur.transcript&&!cur.state.questions.length;
   $('projList').innerHTML=[...new Set(meetings.map(m=>m.project).filter(Boolean))].map(p=>`<option value="${esc(p)}">`).join('');
   $('mailBox').style.display=cur.email?'block':'none';if(cur.email){$('mailSubj').value=cur.email.subject;$('mailBody').value=cur.email.body;setMailLink()}
   $('home').style.display='none';$('meet').style.display='block';
   $('mTitle').value=cur.title;$('ctx').value=cur.ctx||'';$('inbox').value='';$('confirm').style.display='none';
   status(cur.transcript?`${cur.transcript.length.toLocaleString()} characters of transcript analyzed so far.`:'');
-  boxSent=0;boxLast=0;renderPanel();if(typeof showLive==='function')showLive();window.scrollTo(0,0);
+  boxSent=0;boxLast=0;renderPanel();renderTech();renderKit();$('techIn').value='';if(typeof showLive==='function')showLive();window.scrollTo(0,0);
 }
 
 function status(t){$('status').textContent=t}
 
 function renderPanel(){
   const st=cur.state;
-  const covN=AREAS.filter(a=>st.coverage[a[0]]==='covered').length;
-  const tabs=[['req','Requirements',st.requirements.length],['da','Decisions & actions',st.decisions.length+st.actions.filter(a=>!a.done).length],['cov','Coverage',covN+'/'+AREAS.length],['flag','Vague',st.vague.length],['q','Questions',st.questions.filter(q=>(q.status||'open')==='open').length],['qa','Q&A',st.questions.filter(q=>q.status==='answered').length],['rec','Recommendations',st.recommendations.length],['risk','Conflicts & risks',st.conflicts.length],['dia','Diagram',st.diagram&&st.diagram.mermaid?1:0],['ppl','People',st.people.length],['gl','Glossary',st.glossary.length],['jira','Jira stories',(cur.stories||[]).length]];
+  const covN=areas().filter(a=>st.coverage[a[0]]==='covered').length;
+  const tabs=[['req','Requirements',st.requirements.length],['fg','Fit/gap',st.requirements.filter(r=>r.fit==='Custom').length+' gaps'],['da','Decisions & actions',st.decisions.length+st.actions.filter(a=>!a.done).length],['cov','Coverage',covN+'/'+areas().length],['flag','Vague',st.vague.length],['q','Questions',st.questions.filter(q=>(q.status||'open')==='open').length],['qa','Q&A',st.questions.filter(q=>q.status==='answered').length],['rec','Recommendations',st.recommendations.length],['risk','Conflicts & risks',st.conflicts.length],['dia','Diagrams',(st.diagram&&st.diagram.mermaid?1:0)+(st.diagramCurrent&&st.diagramCurrent.mermaid?1:0)],['ppl','People',st.people.length],['gl','Glossary',st.glossary.length],['jira','Jira stories',(cur.stories||[]).length],['trace','Traceability',traceRows().filter(r=>r.state==='traced').length+'/'+st.requirements.length]];
   $('tabs').innerHTML=tabs.map(([k,l,n])=>`<button role="tab" type="button" aria-selected="${tab===k}" data-k="${k}">${l}<em>${n}</em></button>`).join('');
   $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.k;renderPanel()});
   const p=$('panel');let h='';
   if(st.summary)h+=`<p class="sum">${esc(st.summary)}</p>`;
   const none=t=>`<p class="small">${t}</p>`;
   if(tab==='req'){
-    h+=st.requirements.length?st.requirements.map(r=>`<div class="item"><div><span class="tag">${esc(r.id)}</span><span class="tag">${esc(r.category)}</span>${r.source==='inferred'?'<span class="tag inf">Inferred</span>':''}${r.priority==='High'?'<span class="tag hi">High</span>':''}</div><p style="margin:6px 0 0">${esc(r.text)}</p>${r.speaker||r.evidence?`<div class="why">${esc([r.speaker,r.evidence].filter(Boolean).join(' — '))}</div>`:''}</div>`).join(''):none('Requirements appear here once you add a transcript.');
+    h+=st.requirements.length?st.requirements.map(r=>`<div class="item"><div><span class="tag">${esc(r.id)}</span><span class="tag">${esc(r.category)}</span>${r.source==='inferred'?'<span class="tag inf">Inferred</span>':''}${r.priority==='High'?'<span class="tag hi">High</span>':''}</div><p style="margin:6px 0 0">${esc(r.text)}</p>${r.need&&r.need!=='unclear'?`<div class="why"><b>Need:</b> ${esc(r.need)}</div>`:r.need==='unclear'?'<div class="why"><span class="tag inf">Need unclear</span>ask why</div>':''}${r.speaker||r.evidence?`<div class="why">${esc([r.speaker,r.evidence].filter(Boolean).join(' — '))}</div>`:''}</div>`).join(''):none('Requirements appear here once you add a transcript.');
   }else if(tab==='q'){
     const qs=st.questions.filter(q=>q.status!=='answered').sort((a,b)=>(a.status==='asked')-(b.status==='asked')||(a.rank||99)-(b.rank||99));
     h+=qs.length?qs.map(q=>`<div class="item q ${q.status==='asked'?'done':''}"><input type="checkbox" data-id="${esc(q.id)}" ${q.status==='asked'?'checked':''} aria-label="Mark asked"><div><div class="qt">${q.priority==='High'&&(q.status||'open')==='open'?'<span class="tag hi">Ask now</span>':''}${esc(q.question)}</div><div class="why">${esc(q.why)}</div></div></div>`).join(''):none('The agent will suggest questions as gaps show up.');
@@ -306,12 +347,13 @@ function renderPanel(){
     const qa=st.questions.filter(q=>q.status==='answered').sort((a,b)=>(a.answeredAt||0)-(b.answeredAt||0));
     h+=qa.length?qa.map(q=>`<div class="item"><div class="qt"><b>Q:</b> ${esc(q.question)}</div><p style="margin:6px 0 0"><b>A:</b> ${esc(q.answer)}</p>${q.answeredBy?`<div class="why">${esc(q.answeredBy)}</div>`:''}</div>`).join(''):none('When a question is asked and answered in the meeting, the AI logs the answer here and adds it to your notes.');
   }else if(tab==='dia'){
+    if(st.diagramCurrent&&st.diagramCurrent.mermaid)h+=`<h3 style="margin:4px 0 10px">Current state: ${esc(st.diagramCurrent.title||'How it works today')}</h3><div id="dia2" class="dia"><p class="small">Drawing…</p></div><h3 style="margin:18px 0 0">Future state</h3>`;
     h+=st.diagram&&st.diagram.mermaid?`<h3 style="margin:4px 0 10px">${esc(st.diagram.title||'Process flow')}</h3><div id="dia" class="dia"><p class="small">Drawing…</p></div><p class="small">Exports to Obsidian as a live Mermaid diagram.</p>`:none('Once the process comes up in the conversation, the AI draws a flow diagram here.');
   }else if(tab==='da'){
     h+='<h3 style="margin:4px 0">Decisions</h3>'+(st.decisions.length?st.decisions.map(d=>`<div class="item"><span class="tag">${esc(d.id)}</span>${esc(d.text)}${d.by?`<div class="why">${esc(d.by)}</div>`:''}</div>`).join(''):none('Agreements show up here as they happen.'));
     h+='<h3 style="margin:18px 0 4px">Action items</h3>'+(st.actions.length?st.actions.map(a=>`<div class="item act ${a.done?'done':''}"><input type="checkbox" data-a="${esc(a.id)}" ${a.done?'checked':''} aria-label="Mark done"><div><div class="at">${esc(a.task)}</div><div class="why">${esc(a.owner||'Owner not set')}${a.due?' · due '+esc(a.due):''}</div></div></div>`).join(''):none('Commitments like "I\'ll send the file Friday" show up here with owner and date.'));
   }else if(tab==='cov'){
-    h+=AREAS.map(([k,l])=>{const v=st.coverage[k]||'missing';return `<div class="covrow"><span>${l}</span><span class="chip ${v}">${v==='covered'?'Covered':v==='partial'?'Partly':'Not yet'}</span></div>`}).join('');
+    h+=areas().map(([k,l])=>{const v=st.coverage[k]||'missing';return `<div class="covrow"><span>${l}</span><span class="chip ${v}">${v==='covered'?'Covered':v==='partial'?'Partly':'Not yet'}</span></div>`}).join('');
   }else if(tab==='flag'){
     h+=st.vague.length?st.vague.map(v=>`<div class="item"><span class="tag inf">"${esc(v.phrase)}"</span><p style="margin:6px 0 0"><b>Ask:</b> ${esc(v.ask)}</p><div class="why">${esc(v.quote)}</div></div>`).join(''):none('Vague words like "fast", "easy" or "all users" get flagged here with a question that makes them measurable.');
   }else if(tab==='ppl'){
@@ -321,7 +363,25 @@ function renderPanel(){
   }else if(tab==='jira'){
     const ss=cur.stories||[];
     h+=`<div class="row"><button class="pri" id="storyBtn" type="button">${ss.length?'Regenerate stories':'Generate Jira stories'}</button>${ss.length?(STANDALONE?'<button id="csvBtn" type="button">Download Jira CSV</button>':'')+'<button id="csvCopy" type="button">Copy CSV</button><button id="storyMd" type="button">Copy as text</button>':''}</div>`;
-    h+=ss.length?ss.map(x=>`<div class="story"><div><span class="tag">${esc(x.id)}</span><span class="tag">${esc(x.priority||'')}</span>${(x.reqs||[]).map(r=>'<span class="tag">'+esc(r)+'</span>').join('')}</div><b style="display:block;margin-top:6px">${esc(x.summary)}</b><p style="margin:4px 0 0">${esc(x.story)}</p><pre>${esc((x.ac||[]).join('\n\n'))}</pre></div>`).join(''):none('Turns the requirements into user stories with Gherkin acceptance criteria, ready to import into Jira.');
+    h+=ss.length?ss.map(x=>`<div class="story"><div><span class="tag">${esc(x.id)}</span><span class="tag">${esc(x.priority||'')}</span>${(x.reqs||[]).map(r=>'<span class="tag">'+esc(r)+'</span>').join('')}</div><b style="display:block;margin-top:6px">${esc(x.summary)}</b><input class="jkey" data-s="${esc(x.id)}" value="${esc(x.key||'')}" placeholder="Jira key, e.g. PP-142" aria-label="Jira key for ${esc(x.id)}" style="margin-top:8px;max-width:220px"><p style="margin:4px 0 0">${esc(x.story)}</p><pre>${esc((x.ac||[]).join('\n\n'))}</pre></div>`).join(''):none('Turns the requirements into user stories with Gherkin acceptance criteria, ready to import into Jira.');
+  }else if(tab==='fg'){
+    const G=['Out of the box','Configuration','Power Platform','Custom'];
+    h+=`<div class="stats four">${G.map(g=>`<div><span>${g}</span><b>${st.requirements.filter(r=>r.fit===g).length}</b></div>`).join('')}</div>`;
+    h+=st.requirements.length?G.concat(['']).map(g=>{const rs=st.requirements.filter(r=>g?r.fit===g:!G.includes(r.fit));return rs.length?`<h3 style="margin:16px 0 4px">${g||'Not assessed'}</h3>`+rs.map(r=>`<div class="item"><span class="tag">${esc(r.id)}</span>${esc(r.text)}${r.component?`<div class="why"><b>Delivered by:</b> ${esc(r.component)}</div>`:''}${r.need?`<div class="why"><b>Business need:</b> ${esc(r.need)}</div>`:''}</div>`).join(''):''}).join(''):none('Each requirement is checked against D365 Sales: out of the box, configuration, Power Platform or custom.');
+  }else if(tab==='trace'){
+    const rows=traceRows(),n=rows.length,ok=rows.filter(r=>r.state==='traced').length,gaps=rows.filter(r=>r.state!=='traced').length;
+    const F=[['all','All'],['nostory','No story'],['notest','No test'],['fail','Failing'],['stale','Changed']];
+    h+=`<div class="stats"><div><span>Fully traced</span><b>${ok} of ${n}</b></div><div><span>Gaps to fix</span><b class="${gaps?'bad':''}">${gaps}</b></div></div>`;
+    h+='<div class="chips filt">'+F.map(([k,l])=>`<button type="button" class="chip ${traceFilter===k?'on':''}" data-f="${k}">${l}</button>`).join('')+'</div>';
+    h+=`<div class="row" style="margin:10px 0"><button class="pri" id="tcBtn" type="button">${(cur.tests||[]).length?'Regenerate test cases':'Generate test cases'}</button><button id="pwBtn" type="button">Import Playwright results</button><input type="file" id="pwFile" accept=".json,application/json" hidden></div>`;
+    if((cur.tests||[]).length)h+=`<div class="row" style="margin-bottom:10px">${STANDALONE?'<button id="rtmCsv" type="button">Download matrix CSV</button>':''}<button id="rtmCopy" type="button">Copy matrix CSV</button><button id="stubBtn" type="button">Copy Playwright stubs</button>${STANDALONE?'<button id="uatDl" type="button">Download UAT script</button>':''}<button id="uatCopy" type="button">Copy UAT script</button></div>`;
+    if(cur.results&&cur.results.at)h+=`<p class="small">Playwright results from ${esc(cur.results.file||'report')} · ${new Date(cur.results.at).toLocaleString()}</p>`;
+    const vis=rows.filter(r=>traceFilter==='all'||(traceFilter==='nostory'&&!r.stories.length)||(traceFilter==='notest'&&r.stories.length&&!r.tests.length)||(traceFilter==='fail'&&r.state==='failing')||(traceFilter==='stale'&&r.stale));
+    const badge={traced:['ok','Traced'],failing:['bad','Failing'],notrun:['warn','Not run'],notest:['warn','No test'],nostory:['warn','No story']};
+    h+=vis.length?vis.map(r=>{const [c,l]=badge[r.state];return `<div class="trc"><div class="th"><b>${esc(r.req.id)} · ${esc(r.req.text)}</b><span class="bdg ${c}">${l}</span></div>
+      <div class="tl"><span>Source</span><div>${esc(cur.title)}, ${new Date(cur.created).toLocaleDateString()} · ${esc(r.req.source==='inferred'?'inferred':(r.req.speaker||'stated'))}</div></div>
+      <div class="tl"><span>Story</span><div>${r.stories.length?r.stories.map(x=>esc(x.id)+(x.key?' · '+esc(x.key):'')).join(', '):'<em>None yet</em>'}${r.stale?' <span class="bdg warn">Changed since story</span>':''}</div></div>
+      <div class="tl"><span>Tests</span><div>${r.tests.length?r.tests.map(t=>esc(t.id)).join(', ')+' · '+resText(r):'<em>None yet</em>'}</div></div></div>`}).join(''):none(n?'Nothing matches this filter.':'Requirements appear here once you capture some.');
   }else if(tab==='rec'){
     h+=st.recommendations.length?st.recommendations.map(r=>`<div class="item"><b>${esc(r.title)}</b><p style="margin:4px 0 0">${esc(r.detail)}</p></div>`).join(''):none('Recommendations appear after analysis.');
   }else{
@@ -329,8 +389,19 @@ function renderPanel(){
   }
   p.innerHTML=h;
   if(tab==='dia'&&st.diagram&&st.diagram.mermaid)drawDiagram($('dia'),st.diagram.mermaid);
+  if(tab==='dia'&&$('dia2'))drawDiagram($('dia2'),st.diagramCurrent.mermaid);
   p.querySelectorAll('[data-a]').forEach(cb=>cb.onchange=()=>{const a=cur.state.actions.find(x=>x.id===cb.dataset.a);if(a){a.done=cb.checked;save(cur);renderPanel()}});
   if($('storyBtn'))$('storyBtn').onclick=genStories;
+  p.querySelectorAll('.jkey').forEach(i=>i.onchange=()=>{const x=(cur.stories||[]).find(y=>y.id===i.dataset.s);if(x){x.key=i.value.trim().toUpperCase();i.value=x.key;save(cur)}});
+  p.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{traceFilter=b.dataset.f;renderPanel()});
+  if($('tcBtn'))$('tcBtn').onclick=genTests;
+  if($('pwBtn'))$('pwBtn').onclick=()=>$('pwFile').click();
+  if($('pwFile'))$('pwFile').onchange=importPw;
+  if($('rtmCsv'))$('rtmCsv').onclick=()=>dl(new Blob([rtmCsv()],{type:'text/csv'}),fileName()+' traceability.csv','Downloaded the traceability matrix.');
+  if($('rtmCopy'))$('rtmCopy').onclick=()=>copyText(rtmCsv(),'Matrix copied as CSV.');
+  if($('uatDl'))$('uatDl').onclick=()=>dl(new Blob([uatCsv()],{type:'text/csv'}),fileName()+' UAT script.csv','UAT script downloaded. Open it in Excel and share it with your business testers.');
+  if($('uatCopy'))$('uatCopy').onclick=()=>copyText(uatCsv(),'UAT script copied as CSV.');
+  if($('stubBtn'))$('stubBtn').onclick=()=>copyText(pwStubs(),'Playwright stubs copied. Paste into a .spec.ts file; each test is tagged with its requirement and test case IDs.');
   if($('csvBtn'))$('csvBtn').onclick=()=>dl(new Blob([storiesCsv()],{type:'text/csv'}),fileName()+' stories.csv','Downloaded. In Jira: Filters > Import issues from CSV (or System > External system import).');
   if($('csvCopy'))$('csvCopy').onclick=()=>copyText(storiesCsv(),'CSV copied. Save it as a .csv file to import into Jira.');
   if($('storyMd'))$('storyMd').onclick=()=>copyText(storiesMd(),'Stories copied. Paste into Jira, Confluence or your notes.');
@@ -365,7 +436,7 @@ Key requirements: ${st.requirements.slice(0,15).map(r=>r.id+': '+r.text).join(' 
 }
 function prompt(chunk,part,total,mode){
   const mem=projectMemory();
-  return `You are a senior business analyst (10+ years, strong in Microsoft Dynamics 365 / Power Platform and general enterprise systems) listening to a requirements meeting. You keep a living analysis that you update as new transcript arrives.
+  return `You are a senior business analyst (10+ years, strong in Microsoft Dynamics 365 / Power Platform and general enterprise systems) listening to a requirements meeting.${cur.mode!=='general'?' This is Dynamics 365 Sales work: you know its out-of-the-box capabilities in depth (leads and qualification, opportunities, accounts and contacts, business process flows, quotes/orders, pipeline and forecasting, sales accelerator, duplicate detection, security roles and business units, Dataverse, Power Automate, Power Apps, Power BI) and you judge every request against them.':''} You keep a living analysis that you update as new transcript arrives.
 
 MEETING CONTEXT: ${cur.ctx||'(none given)'}${cur.project?'\nPROJECT: '+cur.project:''}
 ${mem?'\nPROJECT MEMORY (earlier meetings in this project; use it to carry forward still-open questions with "carried": true, and to flag contradictions with earlier decisions or answers as conflicts naming the earlier meeting):\n'+mem+'\n':''}${cur.prep&&mode!=='prep'?'\nPREP MATERIAL (agenda / epic shared before the meeting):\n'+cur.prep.slice(0,3000)+'\n':''}
@@ -379,20 +450,21 @@ ${chunk}
 """
 
 Update the analysis with what the new segment adds. Rules:
-- requirements: functional, non-functional, business rules, data, integration, reporting, security. Each: id ("R1"...), category, text written as a clear "The system shall..." or rule statement, source "stated" if someone said it or "inferred" if you concluded it, speaker if known, evidence (a short paraphrase of what was said), priority High/Medium/Low. Merge duplicates, refine wording when new info arrives, never drop a stated requirement.
-- questions: the gaps a senior BA would ask about now (missing edge cases, volumes, roles, exceptions, approvals, data sources, success measures, untouched checklist areas). Each: id ("Q1"...), question, why (one line), priority High/Medium/Low, rank (1 = ask next), status "open". When the conversation asks one of these questions (or any other important question) AND someone answers it, set status "answered" and add answer (1-2 sentences, what was actually said) and answeredBy (speaker if known). Add new entries for important questions someone else asked that got answered. Never drop an answered question; keep its answer, refine it if more detail comes. An open question the conversation made moot can be removed. At most 3 open High.
+- requirements: functional, non-functional, business rules, data, integration, reporting, security. Each: id ("R1"...), category, text written as a clear "The system shall..." or rule statement, source "stated" if someone said it or "inferred" if you concluded it, speaker if known, evidence (a short paraphrase of what was said), priority High/Medium/Low, need (the underlying business need or problem behind the request, in one line; "unclear" if nobody said why), fit (fit/gap against the platform: "Out of the box", "Configuration", "Power Platform" (flows, apps, Power BI) or "Custom"), component (the platform feature that would deliver it, e.g. "Business process flow on Opportunity", "Duplicate detection rule", "Power BI pipeline report"). Merge duplicates, refine wording when new info arrives, never drop a stated requirement.
+- questions: the gaps a senior BA would ask about now (missing edge cases, volumes, roles, exceptions, approvals, data sources, success measures, untouched checklist areas). Each: id ("Q1"...), question, why (one line), priority High/Medium/Low, rank (1 = ask next), status "open". When the conversation asks one of these questions (or any other important question) AND someone answers it, set status "answered" and add answer (1-2 sentences, what was actually said) and answeredBy (speaker if known). Add new entries for important questions someone else asked that got answered. Never drop an answered question; keep its answer, refine it if more detail comes. An open question the conversation made moot can be removed. Prefer open-ended, probing questions that uncover the underlying business need ("What problem does this solve?", "Walk me through what happens when…", "What happens today when…"), especially when a request is vague, incomplete or conflicting. Each question also gets kind: "probing" or "clarifying". At most 3 open High.
 - recommendations: practical advice (out-of-the-box vs custom, simpler process, phasing, risks to mitigate). Each: id, title, detail. Max 6.
 - conflicts: contradictions between speakers or with earlier statements, plus key risks and unverified assumptions. Each: type "Conflict"/"Risk"/"Assumption", text.
 - decisions: things the group explicitly agreed or decided. Each: id ("D1"...), text, by (who decided, if known). Only real agreements, not suggestions.
 - actions: follow-up tasks someone committed to. Each: id ("A1"...), task, owner (name or "" if not said), due (as said, e.g. "Friday", or "").
-- coverage: an object with exactly these keys: ${AREAS.map(a=>a[0]).join(', ')}. Each value "covered", "partial" or "missing" for how well the conversation has defined that area so far. Use the questions list to close "missing" areas.
+- coverage: an object with exactly these keys: ${areas().map(a=>a[0]).join(', ')}. Each value "covered", "partial" or "missing" for how well the conversation has defined that area so far. Use the questions list to close "missing" areas.
 - vague: vague or unmeasurable wording someone used ("fast", "easy", "real-time", "all users", "as needed", "user-friendly"...). Each: id ("V1"...), phrase, quote (short paraphrase of where it was said), ask (a follow-up question that makes it measurable). Remove an entry once it has been made specific.
 - people: stakeholders who spoke or were mentioned. Each: name (or role if no name), role, areas (what they own or care about), stance "supportive", "neutral" or "concerned", needsInput (true if their view is still needed).
 - glossary: business terms, acronyms and system names used. Each: term, meaning (as explained, or "unclear, ask" if nobody explained it).
 - summary: 1-2 sentences on what this meeting is about and where it stands.
-- diagram: {title, mermaid}: a Mermaid "flowchart TD" of the process or system flow discussed so far (current or future state, whichever was discussed most). Max 15 nodes, short ids (A, B, C...), every label in double quotes, decisions as {"..."} diamonds, no styling, no subgraphs, no special characters except basic punctuation inside quotes. Use {"title":"","mermaid":""} until there is enough detail for a real flow.
+- diagramCurrent: {title, mermaid}: the CURRENT-STATE process as people describe how it works today, same Mermaid rules as below; empty strings if today's process hasn't been described.
+- diagram: {title, mermaid}: the FUTURE-STATE process (how it should work), a Mermaid "flowchart TD". Max 15 nodes, short ids (A, B, C...), every label in double quotes, decisions as {"..."} diamonds, no styling, no subgraphs, no special characters except basic punctuation inside quotes. Use {"title":"","mermaid":""} until there is enough detail for a real flow.
 
-Return ONLY JSON with keys summary, requirements, questions, recommendations, conflicts, diagram, decisions, actions, coverage, vague, people, glossary.`;
+Return ONLY JSON with keys summary, diagramCurrent, requirements, questions, recommendations, conflicts, diagram, decisions, actions, coverage, vague, people, glossary.`;
 }
 
 function parse(t){const s=t.indexOf('{'),e=t.lastIndexOf('}');return JSON.parse(t.slice(s,e+1))}
@@ -429,14 +501,16 @@ async function analyze(){
         if(o&&o.status==='answered')return o;
         return {...q,status:o&&o.status==='asked'?'asked':'open'}});
       for(const o of old.questions||[])if(o.status==='answered'&&!qs.some(q=>q.id===o.id))qs.push(o);
-      const dg=res.diagram&&res.diagram.mermaid?res.diagram:(old.diagram||{title:'',mermaid:''});
+      const dg=res.diagram&&res.diagram.mermaid?res.diagram:(old.diagram||{title:'',mermaid:''}),dgc=res.diagramCurrent&&res.diagramCurrent.mermaid?res.diagramCurrent:(old.diagramCurrent||{title:'',mermaid:''});
       const doneA=new Set(old.actions.filter(a=>a.done).map(a=>a.id));
       const acts=(res.actions||old.actions).map(a=>({...a,done:doneA.has(a.id)}));
       for(const o of old.actions)if(o.done&&!acts.some(a=>a.id===o.id))acts.push(o);
       const pick=k=>Array.isArray(res[k])?res[k]:old[k];
       cur.state={summary:res.summary||old.summary||'',requirements:pick('requirements'),questions:qs,
-        recommendations:pick('recommendations'),conflicts:pick('conflicts'),diagram:dg,decisions:pick('decisions'),actions:acts,
+        recommendations:pick('recommendations'),conflicts:pick('conflicts'),diagram:dg,diagramCurrent:dgc,decisions:pick('decisions'),actions:acts,
         coverage:res.coverage&&typeof res.coverage==='object'?res.coverage:old.coverage,vague:pick('vague'),people:pick('people'),glossary:pick('glossary')};
+      if((cur.stories||[]).length){cur.stale=cur.stale||{};const ot=new Map(old.requirements.map(r=>[r.id,r.text]));
+        for(const r of cur.state.requirements)if(ot.has(r.id)&&ot.get(r.id)!==r.text&&cur.stories.some(x=>(x.reqs||[]).includes(r.id)))cur.stale[r.id]=true}
       cur.done=b;lastUpd=Date.now();await save(cur);renderPanel();
     }
     $('barFill').style.width='100%';status('Up to date. Check the Questions tab for what to ask next.');
@@ -511,8 +585,8 @@ const STANDALONE=true;
 function renderCov(){
   const el=$('covMini');if(!cur){el.innerHTML='';return}const st=cur.state;
   if(!st.requirements.length&&!st.questions.length&&!listening){el.innerHTML='';return}
-  const n=AREAS.filter(a=>st.coverage[a[0]]==='covered').length,miss=AREAS.filter(a=>(st.coverage[a[0]]||'missing')!=='covered');
-  el.innerHTML=`<div class="hd">Coverage<span class="small">${n} of ${AREAS.length} areas</span></div><div class="meter"><i style="width:${n/AREAS.length*100}%"></i></div>`+(miss.length?'<div class="small" style="margin-bottom:6px">Not covered yet:</div><div class="chips">'+miss.map(([k,l])=>`<span class="chip ${st.coverage[k]||'missing'}">${l}</span>`).join('')+'</div>':'<div class="small">Every area has come up.</div>');
+  const n=areas().filter(a=>st.coverage[a[0]]==='covered').length,miss=areas().filter(a=>(st.coverage[a[0]]||'missing')!=='covered');
+  el.innerHTML=`<div class="hd">Coverage<span class="small">${n} of ${areas().length} areas</span></div><div class="meter"><i style="width:${n/areas().length*100}%"></i></div>`+(miss.length?'<div class="small" style="margin-bottom:6px">Not covered yet:</div><div class="chips">'+miss.map(([k,l])=>`<span class="chip ${st.coverage[k]||'missing'}">${l}</span>`).join('')+'</div>':'<div class="small">Every area has come up.</div>');
 }
 async function copyText(t,msg){try{await navigator.clipboard.writeText(t);status(msg)}catch(e){status('Copy was blocked on this device.')}}
 function dl(blob,name,msg){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();status(msg)}
@@ -525,7 +599,7 @@ async function genStories(){
 ${brief()}
 
 Group related requirements into well-sized user stories (INVEST). For each story return: id ("S1"...), summary (Jira title, under 80 characters), story ("As a <role>, I want <capability>, so that <benefit>."), priority (Highest/High/Medium/Low), reqs (the requirement ids it covers), ac (array of 2-5 Gherkin scenarios, each one string: "Scenario: ...\\nGiven ...\\nWhen ...\\nThen ..." covering the happy path, key business rules and at least one exception). Use only what the data supports; where something is unknown, say so in a Then step like "Then <open question to confirm>". Return ONLY JSON: {"stories":[...]}.`);
-    cur.stories=res.stories||[];await save(cur);tab='jira';renderPanel();status(cur.stories.length+' stories ready.');
+    cur.stories=(res.stories||[]).map(x=>{const o=(cur.stories||[]).find(y=>y.id===x.id);return o&&o.key?{...x,key:o.key}:x});cur.stale={};await save(cur);tab='jira';renderPanel();status(cur.stories.length+' stories ready.');
   }catch(e){status(e&&e.message?'Could not write stories: '+e.message:'Could not write stories. Try again.')}
   finally{busy=false;if($('storyBtn'))$('storyBtn').disabled=false}
 }
@@ -559,6 +633,92 @@ async function runPrep(){
   }catch(e){$('prepMsg').textContent=e&&e.message?'Could not prepare: '+e.message:'Could not prepare. Check your connection and try again.'}
   finally{busy=false;$('prepBtn').disabled=false;renderAsk()}
 }
+let traceFilter='all';
+function reqResults(rid){const R=cur.results&&cur.results.byKey||{};const ids=[rid,...(cur.tests||[]).filter(t=>(t.reqs||[]).includes(rid)).map(t=>t.id)];
+  const out={passed:0,failed:0,skipped:0};for(const k of ids){const v=R[k];if(v){out.passed+=v.passed;out.failed+=v.failed;out.skipped+=v.skipped}}return out}
+function traceRows(){if(!cur)return [];const st=cur.state;return st.requirements.map(req=>{
+  const stories=(cur.stories||[]).filter(x=>(x.reqs||[]).includes(req.id));
+  const tests=(cur.tests||[]).filter(t=>(t.reqs||[]).includes(req.id));
+  const res=reqResults(req.id),ran=res.passed+res.failed>0;
+  const state=!stories.length?'nostory':res.failed?'failing':!tests.length&&!ran?'notest':!ran?'notrun':'traced';
+  return {req,stories,tests,res,state,stale:!!(cur.stale&&cur.stale[req.id])}})}
+function resText(r){const x=r.res;if(!x.passed&&!x.failed&&!x.skipped)return '<span class="small">not run</span>';
+  return [x.passed?'<span class="pass">'+x.passed+' passed</span>':'',x.failed?'<span class="fail">'+x.failed+' failed</span>':'',x.skipped?x.skipped+' skipped':''].filter(Boolean).join(', ')}
+async function genTests(){
+  if(busy)return;if(!(cur.stories||[]).length){status('Generate Jira stories first, then test cases.');tab='jira';renderPanel();return}
+  busy=true;$('tcBtn').disabled=true;status('Writing test cases from the acceptance criteria…');
+  try{const res=await ask(`You are a senior QA analyst. From these user stories and their Gherkin acceptance criteria, write test cases.
+Stories (JSON): ${JSON.stringify(cur.stories)}
+Requirements (JSON): ${JSON.stringify(cur.state.requirements.map(r=>({id:r.id,text:r.text})))}
+
+For each acceptance scenario write one test case: id ("TC-1"...), title (short, starts with a verb), story (story id), reqs (requirement ids it verifies), type ("positive", "negative" or "edge"), steps (array of short steps), expected (one line). Every requirement linked to a story must have at least one test. Return ONLY JSON: {"tests":[...]}.`);
+    cur.tests=res.tests||[];await save(cur);renderPanel();status(cur.tests.length+' test cases ready. Tag your Playwright tests with them, then import the results.');
+  }catch(e){status(e&&e.message?'Could not write test cases: '+e.message:'Could not write test cases. Try again.')}
+  finally{busy=false;if($('tcBtn'))$('tcBtn').disabled=false}
+}
+async function importPw(){
+  const f=$('pwFile').files[0];if(!f)return;$('pwFile').value='';
+  let j;try{j=JSON.parse(await f.text())}catch(e){status('That file isn\'t valid JSON. Run Playwright with --reporter=json and import the output.');return}
+  const byKey={};let specs=0;
+  const add=(k,st)=>{const v=byKey[k]||(byKey[k]={passed:0,failed:0,skipped:0});v[st]++};
+  const walk=su=>{for(const sp of su.specs||[]){specs++;const tags=(sp.tags||[]).map(t=>String(t).replace(/^@/,''));
+      const txt=(sp.title||'')+' '+tags.join(' ');const keys=new Set((txt.match(/\b(R\d+|TC-\d+)\b/gi)||[]).map(k=>k.toUpperCase()));
+      const sts=(sp.tests||[]).map(t=>t.status);const st=sts.includes('unexpected')||sp.ok===false?'failed':sts.length&&sts.every(x=>x==='skipped')?'skipped':'passed';
+      keys.forEach(k=>add(k,st))}
+    (su.suites||[]).forEach(walk)};
+  (j.suites||[]).forEach(walk);
+  const linked=Object.keys(byKey).length;
+  cur.results={at:Date.now(),file:f.name,byKey};await save(cur);renderPanel();
+  status(specs?`Imported ${specs} tests; ${linked} requirement or test case IDs matched. Untagged tests are ignored.`:'No tests found in that file. Use Playwright\'s JSON reporter.');
+}
+function rtmCsv(){const rows=[['Requirement','Text','Priority','Source meeting','Date','Speaker','Story','Jira key','Test cases','Passed','Failed','Status','Changed since story']];
+  for(const r of traceRows())rows.push([r.req.id,r.req.text,r.req.priority,cur.title,new Date(cur.created).toLocaleDateString(),r.req.source==='inferred'?'inferred':(r.req.speaker||''),r.stories.map(x=>x.id).join(' '),r.stories.map(x=>x.key||'').filter(Boolean).join(' '),r.tests.map(t=>t.id).join(' '),r.res.passed,r.res.failed,{traced:'Traced',failing:'Failing',notrun:'Not run',notest:'No test',nostory:'No story'}[r.state],r.stale?'Yes':'']);
+  return rows.map(r=>r.map(csvCell).join(',')).join('\r\n')}
+function pwStubs(){const L=["import { test, expect } from '@playwright/test';",''];
+  for(const x of cur.stories||[]){const ts=(cur.tests||[]).filter(t=>t.story===x.id);if(!ts.length)continue;
+    L.push(`test.describe(${JSON.stringify((x.key?x.key+' ':'')+x.id+': '+x.summary)}, () => {`);
+    for(const t of ts){const tags=['@'+t.id,...(t.reqs||[]).map(r=>'@'+r)];
+      L.push(`  test(${JSON.stringify(t.id+' '+t.title)}, { tag: ${JSON.stringify(tags)} }, async ({ page }) => {`);
+      (t.steps||[]).forEach(s=>L.push('    // '+String(s).replace(/\n/g,' ')));L.push('    // Expect: '+String(t.expected||'').replace(/\n/g,' '),"    test.fixme(true, 'Not automated yet');",'  });')}
+    L.push('});','')}
+  return L.join('\n')}
+function uatCsv(){const rows=[['Test ID','Requirement','Story','Scenario','Type','Steps','Expected result','Tester','Date','Pass / Fail','Notes / defect']];
+  for(const t of cur.tests||[]){const x=(cur.stories||[]).find(y=>y.id===t.story);rows.push([t.id,(t.reqs||[]).join(' '),x?(x.key||x.id):t.story,t.title,t.type||'',(t.steps||[]).map((s,i)=>(i+1)+'. '+s).join('\n'),t.expected,'','','',''])}
+  return rows.map(r=>r.map(csvCell).join(',')).join('\r\n')}
+function boxCopy(el){el.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>copyText(b.dataset.copy,'Copied.'))}
+function renderTech(){const o=$('techOut'),t=cur&&cur.tech;if(!t){o.innerHTML='';return}
+  o.innerHTML=`<div class="outbox"><h4>In plain language</h4><p style="margin:0">${esc(t.plain)}</p>${(t.options||[]).map(x=>`<div class="opt"><b>${esc(x.option)}</b><div class="why">Effort: ${esc(x.effort)} · ${esc(x.tradeoff)}</div></div>`).join('')}${t.recommendation?`<h4>Recommendation</h4><p style="margin:0">${esc(t.recommendation)}</p>`:''}<div class="row" style="margin-top:10px"><button type="button" id="techCopy">Copy for stakeholders</button></div></div>`;
+  $('techCopy').onclick=()=>copyText(t.plain+'\n\n'+(t.options||[]).map(x=>'- '+x.option+' (effort: '+x.effort+'): '+x.tradeoff).join('\n')+(t.recommendation?'\n\nRecommendation: '+t.recommendation:''),'Copied. Paste it into Teams or an email.')}
+async function genTech(){
+  const t=$('techIn').value.trim();if(!t){status('Paste the technical feedback first.');return}if(busy)return;
+  busy=true;$('techBtn').disabled=true;status('Translating for the business…');
+  try{const r=await ask(`You are a senior business analyst translating technical feedback for business stakeholders (Sales leadership, Revenue Operations). Meeting context: ${cur.ctx||'D365 Sales'}.
+Technical feedback:
+<<<${t}>>>
+
+Explain it in clear, non-technical language: what it means for the business and the users, without jargon. Then list the options with relative effort (Low/Medium/High) and the business trade-off of each, and give a recommendation. Return ONLY JSON: {"plain":"2-4 sentences","options":[{"option":"","effort":"","tradeoff":""}],"recommendation":"1-2 sentences"}.`);
+    cur.tech=r;await save(cur);renderTech();status('Ready to share with stakeholders.');
+  }catch(e){status(e&&e.message?'Could not translate: '+e.message:'Could not translate. Try again.')}finally{busy=false;$('techBtn').disabled=false}
+}
+function renderKit(){const o=$('kitOut'),k=cur&&cur.kit;if(!k){o.innerHTML='';return}
+  const mail=k.changeEmail||{};
+  o.innerHTML=`<div class="outbox"><h4>Release notes</h4><pre>${esc(k.releaseNotes)}</pre><button type="button" data-copy="${esc(k.releaseNotes)}">Copy release notes</button>
+  <h4>Quick-reference guide</h4><pre>${esc(k.quickRef)}</pre><button type="button" data-copy="${esc(k.quickRef)}">Copy guide</button>
+  <h4>Change announcement</h4><pre>${esc((mail.subject||'')+'\n\n'+(mail.body||''))}</pre><button type="button" data-copy="${esc((mail.subject||'')+'\n\n'+(mail.body||''))}">Copy announcement</button>
+  ${k.training?`<h4>Training outline</h4><pre>${esc(k.training)}</pre><button type="button" data-copy="${esc(k.training)}">Copy outline</button>`:''}</div>`;boxCopy(o)}
+async function genKit(){
+  if(busy)return;const st=cur.state;if(!st.requirements.length&&!(cur.stories||[]).length){status('Capture requirements or stories first.');return}
+  busy=true;$('kitBtn').disabled=true;status('Building the adoption kit…');
+  try{const k=await ask(`You are a senior business analyst supporting user adoption of a Dynamics 365 Sales change. Data (JSON):
+${brief()}
+Stories: ${JSON.stringify((cur.stories||[]).map(x=>({id:x.id,key:x.key,summary:x.summary,story:x.story})))}
+
+Write for sales users (not IT): 1) releaseNotes: what's new and why it matters, short bullets with "- ", grouped by audience if useful; 2) quickRef: a one-page step-by-step quick-reference guide for the main tasks, numbered steps, plain text; 3) changeEmail {subject, body}: a friendly change announcement with what changes, when (write [go-live date] if unknown), what users need to do, and where to get help; 4) training: a 30-minute training/demo outline with timings. Only describe what the data supports. Return ONLY JSON: {"releaseNotes":"","quickRef":"","changeEmail":{"subject":"","body":""},"training":""}.`);
+    cur.kit=k;await save(cur);renderKit();status('Adoption kit ready.');
+  }catch(e){status(e&&e.message?'Could not build the kit: '+e.message:'Could not build the kit. Try again.')}finally{busy=false;$('kitBtn').disabled=false}
+}
+$('techBtn').onclick=genTech;$('kitBtn').onclick=genKit;
+$('modeIn').onchange=()=>{cur.mode=$('modeIn').value;save(cur);renderPanel()};
 $('prepBtn').onclick=runPrep;
 $('mailBtn').onclick=genMail;
 $('mailSubj').oninput=$('mailBody').oninput=()=>{if(cur){cur.email={subject:$('mailSubj').value,body:$('mailBody').value};dirtyMail=true;setMailLink()}};
@@ -593,11 +753,15 @@ function noteMd(){
   if(s.recommendations.length){L.push('## Recommendations');s.recommendations.forEach(r=>L.push('- **'+r.title+':** '+r.detail));L.push('')}
   if(s.conflicts.length){L.push('## Conflicts, risks and assumptions');s.conflicts.forEach(c=>L.push('- **'+c.type+':** '+c.text));L.push('')}
   if(s.vague.length){L.push('## Needs a measurable definition');s.vague.forEach(v=>L.push('- "'+v.phrase+'": '+v.ask));L.push('')}
-  L.push('## Coverage');AREAS.forEach(([k,l])=>L.push('- '+({covered:'✅',partial:'🟡'}[s.coverage[k]]||'⬜')+' '+l));L.push('');
+  L.push('## Coverage');areas().forEach(([k,l])=>L.push('- '+({covered:'✅',partial:'🟡'}[s.coverage[k]]||'⬜')+' '+l));L.push('');
   if(s.people.length){L.push('## Stakeholders','','| Name | Role | Owns / cares about | Stance |','|---|---|---|---|');s.people.forEach(p=>L.push('| '+[p.name,p.role,p.areas,p.stance+(p.needsInput?', needs input':'')].map(x=>String(x||'').replace(/\|/g,'/')).join(' | ')+' |'));L.push('')}
   if(s.glossary.length){L.push('## Glossary');s.glossary.forEach(g=>L.push('- **'+g.term+'**: '+g.meaning));L.push('')}
   if((cur.stories||[]).length){L.push('## User stories','',storiesMd(),'')}
-  if(s.diagram&&s.diagram.mermaid){L.push('## '+(s.diagram.title||'Process flow'),'','```mermaid',s.diagram.mermaid,'```','')}
+  if((cur.stories||[]).length){L.push('## Traceability','','| Req | Story | Jira | Tests | Result | Status |','|---|---|---|---|---|---|');
+    traceRows().forEach(r=>L.push('| '+[r.req.id,r.stories.map(x=>x.id).join(', '),r.stories.map(x=>x.key||'').filter(Boolean).join(', '),r.tests.map(t=>t.id).join(', '),(r.res.passed||r.res.failed)?r.res.passed+' passed / '+r.res.failed+' failed':'not run',{traced:'Traced',failing:'Failing',notrun:'Not run',notest:'No test',nostory:'No story'}[r.state]+(r.stale?' (changed)':'')].join(' | ')+' |'));L.push('')}
+  if(s.diagramCurrent&&s.diagramCurrent.mermaid){L.push('## Current state: '+(s.diagramCurrent.title||'How it works today'),'','```mermaid',s.diagramCurrent.mermaid,'```','')}
+  if(s.requirements.some(r=>r.fit)){L.push('## Fit/gap','','| Req | Fit | Delivered by | Business need |','|---|---|---|---|');s.requirements.forEach(r=>L.push('| '+[r.id,r.fit||'',r.component||'',r.need||''].map(x=>String(x).replace(/\|/g,'/')).join(' | ')+' |'));L.push('')}
+  if(s.diagram&&s.diagram.mermaid){L.push('## Future state: '+(s.diagram.title||'Process flow'),'','```mermaid',s.diagram.mermaid,'```','')}
   return L.join('\n');
 }
 function fileName(){return (cur.title||'Meeting').replace(/[\\/:*?"<>|#^\[\]]/g,'-').trim()+' '+new Date(cur.created).toISOString().slice(0,10)}
@@ -611,8 +775,8 @@ async function renderSvg(code){const m=await loadMermaid();const r=await m.rende
 async function drawDiagram(el,code){
   try{const svg=await renderSvg(code);el.innerHTML=svg}catch(e){el.innerHTML='';const pre=document.createElement('pre');pre.textContent=code;el.appendChild(pre)}
 }
-async function diagramPng(){
-  const dg=cur.state.diagram;if(!dg||!dg.mermaid)return '';
+async function diagramPng(dg){
+  dg=dg||cur.state.diagram;if(!dg||!dg.mermaid)return '';
   try{const svg=await renderSvg(dg.mermaid);const box=document.createElement('div');box.innerHTML=svg;const el=box.querySelector('svg');
     const vb=(el.getAttribute('viewBox')||'0 0 800 600').split(/[ ,]+/).map(Number),w=Math.min(1400,vb[2]*1.5),h=w*vb[3]/vb[2];
     el.setAttribute('width',w);el.setAttribute('height',h);
@@ -634,6 +798,7 @@ async function noteHtml(){
   if(s.vague.length)h+='<h2>Needs a measurable definition</h2><ul>'+s.vague.map(v=>`<li>"${e(v.phrase)}": ${e(v.ask)}</li>`).join('')+'</ul>';
   if(s.people.length)h+='<h2>Stakeholders</h2><table border="1" cellpadding="4" style="border-collapse:collapse"><tr><th>Name</th><th>Role</th><th>Owns / cares about</th><th>Stance</th></tr>'+s.people.map(p=>`<tr><td>${e(p.name)}</td><td>${e(p.role)}</td><td>${e(p.areas)}</td><td>${e(p.stance)}${p.needsInput?', needs input':''}</td></tr>`).join('')+'</table>';
   if(s.glossary.length)h+='<h2>Glossary</h2><ul>'+s.glossary.map(g=>`<li><b>${e(g.term)}</b>: ${e(g.meaning)}</li>`).join('')+'</ul>';
+  const pc=await diagramPng(s.diagramCurrent);if(pc)h+=`<h2>Current state: ${e(s.diagramCurrent.title||'How it works today')}</h2><img src="${pc}" alt="Current-state diagram" style="max-width:100%">`;
   const png=await diagramPng();if(png)h+=`<h2>${e(s.diagram.title||'Process flow')}</h2><img src="${png}" alt="Process flow diagram" style="max-width:100%">`;
   return h;
 }
