@@ -157,6 +157,10 @@ textarea{min-height:130px;resize:vertical;line-height:1.5}
 .dia .flowchart-link.step{stroke:#1d4ed8!important;stroke-width:3px!important}
 .walkcap{font-size:14px;color:#1d4ed8;font-weight:500;margin:8px 2px 0;min-height:1.2em}
 .walkcap:empty{display:none}
+.exbox{margin:10px 0 4px;padding:14px;border-color:var(--acc)}
+.exbox .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.exbox .x{min-height:36px;width:36px;padding:0;border:0;background:none;font-size:18px;color:var(--mute)}
+.exbox video,.exbox img{width:100%;max-height:45vh;object-fit:contain;border-radius:8px;background:#fff;border:1px solid var(--line)}
 .mini{margin:0 0 14px;padding:14px}
 .mini .hd{display:flex;justify-content:space-between;align-items:center;font-size:14px;margin-bottom:8px}
 .mini .dia{max-height:420px;overflow:auto}
@@ -241,6 +245,12 @@ details summary{list-style:none}details summary::-webkit-details-marker{display:
     <p id="status" class="status" aria-live="polite"></p>
     <div class="bar" id="bar"><i id="barFill"></i></div>
   </div>
+  <div class="card exbox" id="exportBox" style="display:none">
+      <div class="hd"><b id="exTitle">Export ready</b><button type="button" id="exClose" class="x" aria-label="Close">✕</button></div>
+      <div id="exPrev"></div>
+      <div class="row" style="margin-top:10px"><button type="button" class="pri" id="exSave">Save or share</button></div>
+      <p class="hint" id="exHint"></p>
+    </div>
 
   <section class="view" data-view="setup">
     <div class="card">
@@ -858,35 +868,48 @@ function svgImage(svgEl,stepKey,prevKey,w){
   const url='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(c));
   return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=url});
 }
-let exporting=false;
+let exporting=false,exFile=null;
+function showExport(blob,name,msg){
+  exFile={blob,name,msg};const box=$('exportBox'),pv=$('exPrev');pv.innerHTML='';const url=URL.createObjectURL(blob);
+  if(blob.type.startsWith('video')){const v=document.createElement('video');v.src=url;v.controls=true;v.playsInline=true;v.muted=true;v.autoplay=true;v.loop=true;pv.appendChild(v)}
+  else{const im=document.createElement('img');im.src=url;im.alt='Exported walk-through';pv.appendChild(im)}
+  $('exTitle').textContent=(blob.type.startsWith('video')?'Video':'GIF')+' ready · '+Math.max(1,Math.round(blob.size/1024))+' KB';
+  $('exHint').textContent=STANDALONE?(blob.type.startsWith('video')?'Tap Save or share, then Save Video or pick Teams, Mail or Messages.':'Tap Save or share, or press and hold the GIF and choose Save to Photos.'):'Tap Save or share to download the file.';
+  box.style.display='block';box.scrollIntoView({block:'center',behavior:'smooth'});status('');
+}
+$('exClose').onclick=()=>{$('exportBox').style.display='none';$('exPrev').innerHTML='';exFile=null};
+$('exSave').onclick=async()=>{if(!exFile)return;const {blob,name,msg}=exFile;
+  if(STANDALONE){const file=new File([blob],name,{type:blob.type});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});status(msg);return}catch(e){if(e&&e.name==='AbortError')return}}
+    dl(blob,name,msg+' Check your Downloads (Files app on iPhone).');return}
+  await saveFile(blob,name,msg)};
 async function exportWalk(kind,type){
   if(exporting)return;const st=cur.state,dg=kind==='current'?st.diagramCurrent:st.diagram;if(!dg||!dg.mermaid){status('No diagram to export yet.');return}
-  exporting=true;status('Preparing the '+(type==='gif'?'GIF':'video')+'… keep this screen open.');
+  exporting=true;$('exportBox').style.display='none';status('Preparing the '+(type==='gif'?'GIF':'video')+'… keep this screen open.');window.scrollTo({top:0,behavior:'smooth'});
   try{
     const holder=document.createElement('div');holder.innerHTML=await renderSvg(dg.mermaid);const svg=holder.querySelector('svg');
-    const F=flowOrder(svg),W=type==='gif'?720:1080,PAD=Math.round(W*0.05),HEAD=Math.round(W*0.11),FOOT=Math.round(W*0.12);
+    const F=flowOrder(svg),W=type==='gif'?720:1080,PAD=Math.round(W*0.05),HEAD=Math.round(W*0.09),FOOT=Math.round(W*0.12);
     const vb=(svg.getAttribute('viewBox')||'0 0 800 600').split(/[ ,]+/).map(Number);let dw=W-PAD*2,dh=dw*vb[3]/vb[2];const maxH=W*1.25;if(dh>maxH){dh=maxH;dw=dh*vb[2]/vb[3]}
     const H=Math.round((HEAD+dh+FOOT+PAD)/2)*2,iw=Math.round(dw);
-    const title=(kind==='current'?'Current state':'Future state')+(dg.title?': '+dg.title:''),sub=cur.title||'';
+    const title=(kind==='current'?'Current state':'Future state')+(dg.title?': '+dg.title:'');
     const steps=[{img:await svgImage(svg,null,null,iw),cap:'Process overview',hold:1800}];
     for(let i=0;i<F.order.length;i++){const k=F.order[i],g=F.byKey.get(k);steps.push({img:await svgImage(svg,k,F.order[i-1],iw),cap:(i+1)+' of '+F.order.length+': '+((g&&g.textContent)||'').trim(),hold:1700})}
     steps.push({img:steps[0].img,cap:'End of process',hold:2200});
     const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
     const paint=(st1,a=1,st0=null)=>{x.fillStyle='#ffffff';x.fillRect(0,0,W,H);
       x.fillStyle='#1d4ed8';x.fillRect(0,0,W,Math.round(W*0.008));
-      x.fillStyle='#0f172a';x.font='600 '+Math.round(W*0.034)+'px Inter,system-ui,sans-serif';x.fillText(title,PAD,HEAD*0.55,W-PAD*2);
-      x.fillStyle='#5b6576';x.font=Math.round(W*0.022)+'px Inter,system-ui,sans-serif';x.fillText(sub,PAD,HEAD*0.85,W-PAD*2);
+      x.fillStyle='#0f172a';x.font='600 '+Math.round(W*0.034)+'px Inter,system-ui,sans-serif';x.fillText(title,PAD,HEAD*0.62,W-PAD*2);
       const ox=(W-iw)/2;if(st0){x.globalAlpha=1-a;x.drawImage(st0.img,ox,HEAD,iw,dh)}x.globalAlpha=st0?a:1;x.drawImage(st1.img,ox,HEAD,iw,dh);x.globalAlpha=1;
-      x.fillStyle='#eaf0ff';x.fillRect(0,H-FOOT,W,FOOT);x.fillStyle='#1d4ed8';x.font='600 '+Math.round(W*0.03)+'px Inter,system-ui,sans-serif';x.fillText(st1.cap,PAD,H-FOOT/2+W*0.01,W-PAD*2-W*0.18);
-      x.fillStyle='#5b6576';x.font=Math.round(W*0.018)+'px Inter,system-ui,sans-serif';x.textAlign='right';x.fillText('BA Copilot',W-PAD,H-FOOT/2+W*0.008);x.textAlign='left'};
-    const base=(cur.title||'Meeting').replace(/[^\w\- ]+/g,'').trim()+' '+(kind==='current'?'current':'future')+' state';
+      x.fillStyle='#eaf0ff';x.fillRect(0,H-FOOT,W,FOOT);x.fillStyle='#1d4ed8';x.font='600 '+Math.round(W*0.03)+'px Inter,system-ui,sans-serif';x.fillText(st1.cap,PAD,H-FOOT/2+W*0.01,W-PAD*2);
+};
+    const base=((kind==='current'?'Current state':'Future state')+(dg.title?' - '+dg.title:'')).replace(/[^\w\- ]+/g,'').trim()||'Process walkthrough';
     if(type==='gif'){
       let G;try{G=await import('https://cdn.jsdelivr.net/npm/gifenc@1.0.3/dist/gifenc.esm.js')}catch(e){throw {message:'could not load the GIF encoder'}}
       const enc=G.GIFEncoder();
       for(let i=0;i<steps.length;i++){paint(steps[i]);const d=x.getImageData(0,0,W,H).data,pal=G.quantize(d,256),ix=G.applyPalette(d,pal);enc.writeFrame(ix,W,H,{palette:pal,delay:steps[i].hold});status('Building GIF… '+Math.round((i+1)/steps.length*100)+'%');await new Promise(r=>setTimeout(r,0))}
-      enc.finish();await saveFile(new Blob([enc.bytes()],{type:'image/gif'}),base+'.gif','GIF ready. Drop it into Teams, email or a slide.');
+      enc.finish();showExport(new Blob([enc.bytes()],{type:'image/gif'}),base+'.gif','GIF saved.');
     }else{
-      if(!cv.captureStream||!window.MediaRecorder){status('This browser can\'t record video. Try Export GIF instead.');return}
+      if(!cv.captureStream||!window.MediaRecorder){status('This browser can\'t record video, so here is a GIF instead.');exporting=false;return exportWalk(kind,'gif')}
       const mime=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))||'';
       paint(steps[0]);const stream=cv.captureStream(30),rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:4e6}:{}),chunks=[];
       rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};const done=new Promise(r=>rec.onstop=r);rec.start(250);
@@ -898,9 +921,10 @@ async function exportWalk(kind,type){
       }
       rec.stop();await done;stream.getTracks().forEach(t=>t.stop());
       const type2=(rec.mimeType||mime||'video/webm').split(';')[0],ext=type2.includes('mp4')?'mp4':'webm';
-      await saveFile(new Blob(chunks,{type:type2}),base+'.'+ext,'Video ready'+(ext==='webm'?' (WebM; plays in Chrome, Teams and most players)':'')+'.');
+      if(!chunks.length)throw {message:'the browser recorded no video'};
+      showExport(new Blob(chunks,{type:type2}),base+'.'+ext,'Video saved'+(ext==='webm'?' (WebM)':'')+'.');
     }
-  }catch(e){status('Could not export: '+(e&&e.message||'unknown error')+'. Try the other format.')}
+  }catch(e){status('Could not export: '+(e&&e.message||String(e)||'unknown error')+'. Try '+(type==='gif'?'Export video':'Export GIF')+'.')}
   finally{exporting=false}
 }
 let miniCode='',diagBusy=false,lastDiagTry=0;
