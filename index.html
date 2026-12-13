@@ -40,7 +40,7 @@ header .wrap{display:flex;align-items:center;gap:12px;justify-content:space-betw
 .brand p{margin:0;font-size:12px;color:var(--mute)}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin-top:16px}
 .card>h3{margin-bottom:4px}
-#list{display:grid;gap:10px;margin-top:12px}
+#list,.list{display:grid;gap:10px;margin-top:8px}
 .mt{display:flex;justify-content:space-between;gap:12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;text-align:left;width:100%;min-height:68px;font-weight:400}
 .mt b{display:block;font-weight:600;font-size:16px}
 .empty{background:var(--panel);border-radius:12px;padding:28px 22px;border:1px solid var(--line);margin-top:16px}
@@ -100,6 +100,25 @@ textarea{min-height:130px;resize:vertical;line-height:1.5}
 .got small{display:block;color:var(--mute);margin-top:2px}
 .notes{margin:16px 0 0}
 .notes .row button{flex:1 1 150px}
+.prep summary{display:flex;flex-direction:column;gap:2px;cursor:pointer;min-height:44px;justify-content:center}
+.cov{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0 0 14px;background:var(--panel)}
+.cov:empty{display:none}
+.cov .hd{display:flex;justify-content:space-between;font-weight:600;font-size:14px}
+.cov .meter{height:6px;border-radius:3px;background:var(--line);margin:8px 0;overflow:hidden}
+.cov .meter i{display:block;height:100%;background:var(--ok,#067647)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:12px;padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--mute)}
+.chip.covered{background:light-dark(#e7f6ec,#11301d);color:light-dark(#067647,#6fd49a);border-color:transparent}
+.chip.partial{background:var(--warns);color:var(--warn);border-color:transparent}
+.covrow{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.covrow:first-of-type{border-top:0}
+.act{display:flex;gap:12px;align-items:flex-start}
+.act input{width:22px;height:22px;flex:none;accent-color:var(--acc);margin-top:1px}
+.act.done .at{text-decoration:line-through;color:var(--mute)}
+.btnlink{display:inline-flex;align-items:center;justify-content:center;min-height:44px;border-radius:8px;border:1px solid var(--line);padding:0 16px;color:inherit;text-decoration:none;font-weight:500;font-size:15px;flex:1 1 140px}
+.story{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:10px}
+.story pre{white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,monospace;background:var(--bg);border-radius:8px;padding:10px;margin:8px 0 0}
+.grp{font-size:13px;font-weight:600;color:var(--mute);margin:18px 0 6px;text-transform:none}
 .ask .hd{display:flex;justify-content:space-between;gap:10px;align-items:center;font-weight:600;font-size:14px;color:var(--acc)}
 .ask .hd span{font-weight:400;font-size:12px;color:var(--mute)}
 .ask ol{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:8px}
@@ -140,9 +159,19 @@ details summary{list-style:none}details summary::-webkit-details-marker{display:
   <input id="mTitle" aria-label="Meeting title">
   <div class="grid"><div class="left">
   <div class="card">
-    <label class="small" for="ctx">Context for the agent (project, system, who's in the room)</label>
-    <input id="ctx" placeholder="e.g. D365 Sales, carrier onboarding, ops manager + 2 reps">
+    <label class="small" for="proj">Project</label>
+    <input id="proj" list="projList" placeholder="e.g. Carrier onboarding" autocomplete="off">
+    <datalist id="projList"></datalist>
+    <p class="small" style="margin:6px 0 12px">Meetings in the same project share memory: open questions carry forward and contradictions with earlier meetings get flagged.</p>
+    <label class="small" for="ctx">Context for the agent (system, who's in the room)</label>
+    <input id="ctx" placeholder="e.g. D365 Sales, ops manager + 2 reps">
   </div>
+  <details class="card prep" id="prepCard">
+    <summary><h3>Prep</h3><span class="small">Paste the agenda or a Jira epic before the meeting</span></summary>
+    <textarea id="prepIn" placeholder="Agenda, Jira epic, email thread or your own notes…" style="margin-top:12px"></textarea>
+    <div class="row" style="margin-top:10px"><button class="pri" id="prepBtn" type="button">Prepare questions</button></div>
+    <p class="small" id="prepMsg"></p>
+  </details>
   <div class="card">
     <h3>Capture</h3>
     <p class="small">Listen live, dictate with your iPhone keyboard mic, paste captions or upload a .txt / .vtt / .srt transcript.</p>
@@ -153,6 +182,7 @@ details summary{list-style:none}details summary::-webkit-details-marker{display:
       <p id="partial" class="small"></p>
     </div>
     <div class="ask" id="askNext" aria-live="polite"></div>
+    <div class="cov" id="covMini"></div>
     <textarea id="inbox" placeholder="Paste transcript or notes here, or tap the mic on your iPhone keyboard and leave it running…"></textarea>
     <label class="auto"><input type="checkbox" id="autoBox" checked> Auto-analyze every 30 seconds from this box (for iPhone keyboard dictation)</label>
     <div class="row" style="margin-top:10px">
@@ -178,6 +208,16 @@ details summary{list-style:none}details summary::-webkit-details-marker{display:
       <button id="copyBtn" type="button">Copy Markdown</button>
     </div>
   </div>
+  <div class="card notes">
+    <h3>Follow-up email</h3>
+    <p class="small">A recap of decisions, action items with owners, and open questions, ready to send.</p>
+    <div class="row"><button class="pri" id="mailBtn" type="button">Draft follow-up email</button></div>
+    <div id="mailBox" style="display:none;margin-top:12px">
+      <input id="mailSubj" aria-label="Email subject">
+      <textarea id="mailBody" aria-label="Email body" style="min-height:260px;margin-top:8px"></textarea>
+      <div class="row" style="margin-top:10px"><button id="mailCopy" type="button">Copy email</button><a id="mailOpen" class="btnlink" href="#">Open in Mail</a></div>
+    </div>
+  </div>
   <div class="row" style="margin:16px 0 40px">
     <button id="redoBtn" type="button">Re-analyze all</button>
     <button id="delBtn" type="button">Delete meeting</button>
@@ -198,7 +238,10 @@ let db=null,col=null,sample=null,meetings=[],cur=null,tab='req',busy=false;
 const LS='ba-copilot-meetings';
 
 const blank=()=>({id:'m'+Date.now().toString(36),title:'New meeting',ctx:'',transcript:'',done:0,created:Date.now(),
-  state:{summary:'',requirements:[],questions:[],recommendations:[],conflicts:[],diagram:{title:'',mermaid:''}}});
+  state:emptyState(),project:'',prep:''});
+const AREAS=[['users_roles','Users & roles'],['process','Process steps'],['data','Data & fields'],['integrations','Integrations'],['reporting','Reporting'],['exceptions','Exceptions & edge cases'],['volumes','Volumes & timing'],['security','Security & access'],['nfr','Performance & availability'],['success','Success measures']];
+function emptyState(){return {summary:'',requirements:[],questions:[],recommendations:[],conflicts:[],diagram:{title:'',mermaid:''},decisions:[],actions:[],coverage:{},vague:[],people:[],glossary:[]}}
+function norm(m){const e=emptyState();m.state=Object.assign(e,m.state||{});for(const k of Object.keys(e))if(m.state[k]==null)m.state[k]=e[k];m.project=m.project||'';m.prep=m.prep||'';return m}
 
 function lsLoad(){try{return JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){return []}}
 function lsSave(){try{localStorage.setItem(LS,JSON.stringify(meetings))}catch(e){}}
@@ -217,21 +260,26 @@ function renderHome(){
     <p>Capture the conversation and get structured requirements, the next questions to ask, and recommendations while the meeting is still running.</p>
     <div class="steps"><div><span>1</span><p>Start a meeting and add context: the system and who's in the room.</p></div>
     <div><span>2</span><p>Paste or upload the transcript, or paste captions in pieces as the meeting goes.</p></div>
-    <div><span>3</span><p>Ask the top questions, tick them off, then copy the requirements doc.</p></div></div>
+    <div><span>3</span><p>Ask the top questions, then send the notes to Obsidian or OneNote and the follow-up email.</p></div></div>
     <button class="pri" type="button" id="startBtn">Start a meeting</button></div>`;
     $('startBtn').onclick=newMeeting;return;
   }
   const s=[...meetings].sort((a,b)=>(b.updated||b.created)-(a.updated||a.created));
-  hb.innerHTML='<div id="list">'+s.map(m=>{
+  const groups=[];for(const m of s){const p=m.project||'';let g=groups.find(x=>x[0]===p);if(!g)groups.push(g=[p,[]]);g[1].push(m)}
+  groups.sort((a,b)=>(a[0]==='')-(b[0]===''));
+  hb.innerHTML=groups.map(([p,ms])=>'<p class="grp">'+esc(p||(groups.length>1?'No project':'Meetings'))+'</p><div class="list">'+ms.map(m=>{
     const st=m.state||{},open=(st.questions||[]).filter(q=>(q.status||'open')==='open').length;
-    return `<button class="mt" type="button" data-id="${esc(m.id)}"><span><b>${esc(m.title)}</b><span class="small">${new Date(m.created).toLocaleDateString()} · ${(st.requirements||[]).length} requirements · ${open} open questions</span></span><span aria-hidden="true">›</span></button>`}).join('')+'</div>';
+    return `<button class="mt" type="button" data-id="${esc(m.id)}"><span><b>${esc(m.title)}</b><span class="small">${new Date(m.created).toLocaleDateString()} · ${(st.requirements||[]).length} requirements · ${open} open questions</span></span><span aria-hidden="true">›</span></button>`}).join('')+'</div>').join('');
   hb.querySelectorAll('.mt').forEach(b=>b.onclick=()=>openMeeting(b.dataset.id));
 }
 
 function newMeeting(){const m=blank();meetings.push(m);save(m);openMeeting(m.id)}
 
 function openMeeting(id){
-  cur=meetings.find(m=>m.id===id);if(!cur)return;
+  cur=meetings.find(m=>m.id===id);if(!cur)return;norm(cur);
+  $('proj').value=cur.project;$('prepIn').value=cur.prep;$('prepMsg').textContent='';$('prepCard').open=!cur.transcript&&!cur.state.questions.length;
+  $('projList').innerHTML=[...new Set(meetings.map(m=>m.project).filter(Boolean))].map(p=>`<option value="${esc(p)}">`).join('');
+  $('mailBox').style.display=cur.email?'block':'none';if(cur.email){$('mailSubj').value=cur.email.subject;$('mailBody').value=cur.email.body;setMailLink()}
   $('home').style.display='none';$('meet').style.display='block';
   $('mTitle').value=cur.title;$('ctx').value=cur.ctx||'';$('inbox').value='';$('confirm').style.display='none';
   status(cur.transcript?`${cur.transcript.length.toLocaleString()} characters of transcript analyzed so far.`:'');
@@ -242,7 +290,8 @@ function status(t){$('status').textContent=t}
 
 function renderPanel(){
   const st=cur.state;
-  const tabs=[['req','Requirements',st.requirements.length],['q','Questions',st.questions.filter(q=>(q.status||'open')==='open').length],['qa','Q&A',st.questions.filter(q=>q.status==='answered').length],['rec','Recommendations',st.recommendations.length],['risk','Conflicts & risks',st.conflicts.length],['dia','Diagram',st.diagram&&st.diagram.mermaid?1:0]];
+  const covN=AREAS.filter(a=>st.coverage[a[0]]==='covered').length;
+  const tabs=[['req','Requirements',st.requirements.length],['da','Decisions & actions',st.decisions.length+st.actions.filter(a=>!a.done).length],['cov','Coverage',covN+'/'+AREAS.length],['flag','Vague',st.vague.length],['q','Questions',st.questions.filter(q=>(q.status||'open')==='open').length],['qa','Q&A',st.questions.filter(q=>q.status==='answered').length],['rec','Recommendations',st.recommendations.length],['risk','Conflicts & risks',st.conflicts.length],['dia','Diagram',st.diagram&&st.diagram.mermaid?1:0],['ppl','People',st.people.length],['gl','Glossary',st.glossary.length],['jira','Jira stories',(cur.stories||[]).length]];
   $('tabs').innerHTML=tabs.map(([k,l,n])=>`<button role="tab" type="button" aria-selected="${tab===k}" data-k="${k}">${l}<em>${n}</em></button>`).join('');
   $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.k;renderPanel()});
   const p=$('panel');let h='';
@@ -258,6 +307,21 @@ function renderPanel(){
     h+=qa.length?qa.map(q=>`<div class="item"><div class="qt"><b>Q:</b> ${esc(q.question)}</div><p style="margin:6px 0 0"><b>A:</b> ${esc(q.answer)}</p>${q.answeredBy?`<div class="why">${esc(q.answeredBy)}</div>`:''}</div>`).join(''):none('When a question is asked and answered in the meeting, the AI logs the answer here and adds it to your notes.');
   }else if(tab==='dia'){
     h+=st.diagram&&st.diagram.mermaid?`<h3 style="margin:4px 0 10px">${esc(st.diagram.title||'Process flow')}</h3><div id="dia" class="dia"><p class="small">Drawing…</p></div><p class="small">Exports to Obsidian as a live Mermaid diagram.</p>`:none('Once the process comes up in the conversation, the AI draws a flow diagram here.');
+  }else if(tab==='da'){
+    h+='<h3 style="margin:4px 0">Decisions</h3>'+(st.decisions.length?st.decisions.map(d=>`<div class="item"><span class="tag">${esc(d.id)}</span>${esc(d.text)}${d.by?`<div class="why">${esc(d.by)}</div>`:''}</div>`).join(''):none('Agreements show up here as they happen.'));
+    h+='<h3 style="margin:18px 0 4px">Action items</h3>'+(st.actions.length?st.actions.map(a=>`<div class="item act ${a.done?'done':''}"><input type="checkbox" data-a="${esc(a.id)}" ${a.done?'checked':''} aria-label="Mark done"><div><div class="at">${esc(a.task)}</div><div class="why">${esc(a.owner||'Owner not set')}${a.due?' · due '+esc(a.due):''}</div></div></div>`).join(''):none('Commitments like "I\'ll send the file Friday" show up here with owner and date.'));
+  }else if(tab==='cov'){
+    h+=AREAS.map(([k,l])=>{const v=st.coverage[k]||'missing';return `<div class="covrow"><span>${l}</span><span class="chip ${v}">${v==='covered'?'Covered':v==='partial'?'Partly':'Not yet'}</span></div>`}).join('');
+  }else if(tab==='flag'){
+    h+=st.vague.length?st.vague.map(v=>`<div class="item"><span class="tag inf">"${esc(v.phrase)}"</span><p style="margin:6px 0 0"><b>Ask:</b> ${esc(v.ask)}</p><div class="why">${esc(v.quote)}</div></div>`).join(''):none('Vague words like "fast", "easy" or "all users" get flagged here with a question that makes them measurable.');
+  }else if(tab==='ppl'){
+    h+=st.people.length?st.people.map(p=>`<div class="item"><b>${esc(p.name)}</b> <span class="tag">${esc(p.role||'')}</span>${p.stance==='concerned'?'<span class="tag hi">Concerned</span>':p.stance==='supportive'?'<span class="tag">Supportive</span>':''}${p.needsInput?'<span class="tag inf">Needs input</span>':''}<div class="why">${esc(p.areas||'')}</div></div>`).join(''):none('Stakeholders, what they own, and who still needs to weigh in.');
+  }else if(tab==='gl'){
+    h+=st.glossary.length?st.glossary.map(g=>`<div class="item"><b>${esc(g.term)}</b><p style="margin:4px 0 0">${esc(g.meaning)}</p></div>`).join(''):none('Business terms and acronyms are collected here as they come up.');
+  }else if(tab==='jira'){
+    const ss=cur.stories||[];
+    h+=`<div class="row"><button class="pri" id="storyBtn" type="button">${ss.length?'Regenerate stories':'Generate Jira stories'}</button>${ss.length?(STANDALONE?'<button id="csvBtn" type="button">Download Jira CSV</button>':'')+'<button id="csvCopy" type="button">Copy CSV</button><button id="storyMd" type="button">Copy as text</button>':''}</div>`;
+    h+=ss.length?ss.map(x=>`<div class="story"><div><span class="tag">${esc(x.id)}</span><span class="tag">${esc(x.priority||'')}</span>${(x.reqs||[]).map(r=>'<span class="tag">'+esc(r)+'</span>').join('')}</div><b style="display:block;margin-top:6px">${esc(x.summary)}</b><p style="margin:4px 0 0">${esc(x.story)}</p><pre>${esc((x.ac||[]).join('\n\n'))}</pre></div>`).join(''):none('Turns the requirements into user stories with Gherkin acceptance criteria, ready to import into Jira.');
   }else if(tab==='rec'){
     h+=st.recommendations.length?st.recommendations.map(r=>`<div class="item"><b>${esc(r.title)}</b><p style="margin:4px 0 0">${esc(r.detail)}</p></div>`).join(''):none('Recommendations appear after analysis.');
   }else{
@@ -265,13 +329,19 @@ function renderPanel(){
   }
   p.innerHTML=h;
   if(tab==='dia'&&st.diagram&&st.diagram.mermaid)drawDiagram($('dia'),st.diagram.mermaid);
+  p.querySelectorAll('[data-a]').forEach(cb=>cb.onchange=()=>{const a=cur.state.actions.find(x=>x.id===cb.dataset.a);if(a){a.done=cb.checked;save(cur);renderPanel()}});
+  if($('storyBtn'))$('storyBtn').onclick=genStories;
+  if($('csvBtn'))$('csvBtn').onclick=()=>dl(new Blob([storiesCsv()],{type:'text/csv'}),fileName()+' stories.csv','Downloaded. In Jira: Filters > Import issues from CSV (or System > External system import).');
+  if($('csvCopy'))$('csvCopy').onclick=()=>copyText(storiesCsv(),'CSV copied. Save it as a .csv file to import into Jira.');
+  if($('storyMd'))$('storyMd').onclick=()=>copyText(storiesMd(),'Stories copied. Paste into Jira, Confluence or your notes.');
+  renderCov();
   renderAsk();
   p.querySelectorAll('.q input').forEach(cb=>cb.onchange=()=>{const q=cur.state.questions.find(x=>x.id===cb.dataset.id);if(q){q.status=cb.checked?'asked':'open';save(cur);renderPanel()}});
 }
 
 let lastUpd=0;
 function renderAsk(){
-  const a=$('askNext');if(!cur){a.innerHTML='';return}
+  const a=$('askNext');if(!cur){a.innerHTML='';return}renderCov();
   const open=cur.state.questions.filter(q=>(q.status||'open')==='open').sort((x,y)=>(x.rank||99)-(y.rank||99)).slice(0,3);
   if(!open.length&&!busy&&!listening){a.innerHTML='';return}
   const when=busy?'<span><i class="spin"></i>Analyzing…</span>':lastUpd?'<span>Updated '+new Date(lastUpd).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'</span>':'<span>Waiting for conversation…</span>';
@@ -280,15 +350,30 @@ function renderAsk(){
   if(last&&a.innerHTML)a.insertAdjacentHTML('beforeend',`<div class="got"><b>Answered:</b> ${esc(last.question)}<small>${esc(last.answer)}</small></div>`);
   a.querySelectorAll('input').forEach(cb=>cb.onchange=()=>{const q=cur.state.questions.find(x=>x.id===cb.dataset.id);if(q){q.status='asked';save(cur);renderPanel()}});
 }
-function prompt(chunk,part,total){
+function projectMemory(){
+  if(!cur.project)return '';
+  const others=meetings.filter(m=>m.id!==cur.id&&m.project===cur.project).sort((a,b)=>a.created-b.created);
+  if(!others.length)return '';
+  let t=others.map(m=>{norm(m);const st=m.state;return `### ${m.title} (${new Date(m.created).toLocaleDateString()})
+Summary: ${st.summary}
+Decisions: ${st.decisions.map(d=>d.text).join('; ')||'none'}
+Open questions: ${st.questions.filter(q=>q.status!=='answered').map(q=>q.question).join(' | ')||'none'}
+Answered: ${st.questions.filter(q=>q.status==='answered').map(q=>q.question+' -> '+q.answer).join(' | ')||'none'}
+Key requirements: ${st.requirements.slice(0,15).map(r=>r.id+': '+r.text).join(' | ')}`}).join('\n\n');
+  if(t.length>7000)t=t.slice(-7000);
+  return t;
+}
+function prompt(chunk,part,total,mode){
+  const mem=projectMemory();
   return `You are a senior business analyst (10+ years, strong in Microsoft Dynamics 365 / Power Platform and general enterprise systems) listening to a requirements meeting. You keep a living analysis that you update as new transcript arrives.
 
-MEETING CONTEXT: ${cur.ctx||'(none given)'}
+MEETING CONTEXT: ${cur.ctx||'(none given)'}${cur.project?'\nPROJECT: '+cur.project:''}
+${mem?'\nPROJECT MEMORY (earlier meetings in this project; use it to carry forward still-open questions with "carried": true, and to flag contradictions with earlier decisions or answers as conflicts naming the earlier meeting):\n'+mem+'\n':''}${cur.prep&&mode!=='prep'?'\nPREP MATERIAL (agenda / epic shared before the meeting):\n'+cur.prep.slice(0,3000)+'\n':''}
 
 CURRENT ANALYSIS (JSON, keep ids stable, keep every question's "status" exactly as given; questions marked "asked" stay in the list):
 ${JSON.stringify(cur.state)}
 
-NEW TRANSCRIPT SEGMENT (${part} of ${total}):
+${mode==='prep'?'PREP MATERIAL (no conversation has happened yet; build the plan for the meeting: questions to ask ranked by importance, coverage based only on what this material already answers, requirements only if the material states them with source "prep", glossary terms it uses, people it names; leave decisions, actions and answers empty)':'NEW TRANSCRIPT SEGMENT ('+part+' of '+total+')'}:
 """
 ${chunk}
 """
@@ -298,10 +383,16 @@ Update the analysis with what the new segment adds. Rules:
 - questions: the gaps a senior BA would ask about now (missing edge cases, volumes, roles, exceptions, approvals, data sources, success measures, untouched checklist areas). Each: id ("Q1"...), question, why (one line), priority High/Medium/Low, rank (1 = ask next), status "open". When the conversation asks one of these questions (or any other important question) AND someone answers it, set status "answered" and add answer (1-2 sentences, what was actually said) and answeredBy (speaker if known). Add new entries for important questions someone else asked that got answered. Never drop an answered question; keep its answer, refine it if more detail comes. An open question the conversation made moot can be removed. At most 3 open High.
 - recommendations: practical advice (out-of-the-box vs custom, simpler process, phasing, risks to mitigate). Each: id, title, detail. Max 6.
 - conflicts: contradictions between speakers or with earlier statements, plus key risks and unverified assumptions. Each: type "Conflict"/"Risk"/"Assumption", text.
+- decisions: things the group explicitly agreed or decided. Each: id ("D1"...), text, by (who decided, if known). Only real agreements, not suggestions.
+- actions: follow-up tasks someone committed to. Each: id ("A1"...), task, owner (name or "" if not said), due (as said, e.g. "Friday", or "").
+- coverage: an object with exactly these keys: ${AREAS.map(a=>a[0]).join(', ')}. Each value "covered", "partial" or "missing" for how well the conversation has defined that area so far. Use the questions list to close "missing" areas.
+- vague: vague or unmeasurable wording someone used ("fast", "easy", "real-time", "all users", "as needed", "user-friendly"...). Each: id ("V1"...), phrase, quote (short paraphrase of where it was said), ask (a follow-up question that makes it measurable). Remove an entry once it has been made specific.
+- people: stakeholders who spoke or were mentioned. Each: name (or role if no name), role, areas (what they own or care about), stance "supportive", "neutral" or "concerned", needsInput (true if their view is still needed).
+- glossary: business terms, acronyms and system names used. Each: term, meaning (as explained, or "unclear, ask" if nobody explained it).
 - summary: 1-2 sentences on what this meeting is about and where it stands.
 - diagram: {title, mermaid}: a Mermaid "flowchart TD" of the process or system flow discussed so far (current or future state, whichever was discussed most). Max 15 nodes, short ids (A, B, C...), every label in double quotes, decisions as {"..."} diamonds, no styling, no subgraphs, no special characters except basic punctuation inside quotes. Use {"title":"","mermaid":""} until there is enough detail for a real flow.
 
-Return ONLY JSON with keys summary, requirements, questions, recommendations, conflicts, diagram.`;
+Return ONLY JSON with keys summary, requirements, questions, recommendations, conflicts, diagram, decisions, actions, coverage, vague, people, glossary.`;
 }
 
 function parse(t){const s=t.indexOf('{'),e=t.lastIndexOf('}');return JSON.parse(t.slice(s,e+1))}
@@ -309,7 +400,7 @@ function parse(t){const s=t.indexOf('{'),e=t.lastIndexOf('}');return JSON.parse(
 async function ask(text){
   if(!settings.key)throw {code:'no_key'};
   const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':settings.key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-    body:JSON.stringify({model:settings.model,max_tokens:8000,messages:[{role:'user',content:text}]})});
+    body:JSON.stringify({model:settings.model,max_tokens:16000,messages:[{role:'user',content:text}]})});
   if(r.status===429||r.status===529)throw {code:'rate_limited'};
   if(r.status===401)throw {code:'bad_key'};
   if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw {code:'api',message:m||('HTTP '+r.status)}}
@@ -331,7 +422,7 @@ async function analyze(){
     for(let k=0;k<list.length;k++){
       const [a,b]=list[k];$('barFill').style.width=(k/list.length*100)+'%';
       status(`Analyzing part ${k+1} of ${list.length}…`);
-      const old=cur.state,res=await ask(prompt(cur.transcript.slice(a,b),k+1,list.length));
+      norm(cur);const old=cur.state,res=await ask(prompt(cur.transcript.slice(a,b),k+1,list.length));
       const keep=new Map((old.questions||[]).map(q=>[q.id,q]));
       const qs=(res.questions||old.questions).map(q=>{const o=keep.get(q.id);
         if(q.status==='answered'&&q.answer){if(!o||o.status!=='answered')q.answeredAt=Date.now();else q.answeredAt=o.answeredAt;return q}
@@ -339,8 +430,13 @@ async function analyze(){
         return {...q,status:o&&o.status==='asked'?'asked':'open'}});
       for(const o of old.questions||[])if(o.status==='answered'&&!qs.some(q=>q.id===o.id))qs.push(o);
       const dg=res.diagram&&res.diagram.mermaid?res.diagram:(old.diagram||{title:'',mermaid:''});
-      cur.state={summary:res.summary||old.summary||'',requirements:res.requirements||old.requirements,questions:qs,
-        recommendations:res.recommendations||old.recommendations,conflicts:res.conflicts||old.conflicts,diagram:dg};
+      const doneA=new Set(old.actions.filter(a=>a.done).map(a=>a.id));
+      const acts=(res.actions||old.actions).map(a=>({...a,done:doneA.has(a.id)}));
+      for(const o of old.actions)if(o.done&&!acts.some(a=>a.id===o.id))acts.push(o);
+      const pick=k=>Array.isArray(res[k])?res[k]:old[k];
+      cur.state={summary:res.summary||old.summary||'',requirements:pick('requirements'),questions:qs,
+        recommendations:pick('recommendations'),conflicts:pick('conflicts'),diagram:dg,decisions:pick('decisions'),actions:acts,
+        coverage:res.coverage&&typeof res.coverage==='object'?res.coverage:old.coverage,vague:pick('vague'),people:pick('people'),glossary:pick('glossary')};
       cur.done=b;lastUpd=Date.now();await save(cur);renderPanel();
     }
     $('barFill').style.width='100%';status('Up to date. Check the Questions tab for what to ask next.');
@@ -410,6 +506,67 @@ function boxTick(){
 setInterval(boxTick,5000);
 $('inbox').addEventListener('input',()=>{if(!boxLast)boxLast=Date.now()});
 
+
+const STANDALONE=true;
+function renderCov(){
+  const el=$('covMini');if(!cur){el.innerHTML='';return}const st=cur.state;
+  if(!st.requirements.length&&!st.questions.length&&!listening){el.innerHTML='';return}
+  const n=AREAS.filter(a=>st.coverage[a[0]]==='covered').length,miss=AREAS.filter(a=>(st.coverage[a[0]]||'missing')!=='covered');
+  el.innerHTML=`<div class="hd">Coverage<span class="small">${n} of ${AREAS.length} areas</span></div><div class="meter"><i style="width:${n/AREAS.length*100}%"></i></div>`+(miss.length?'<div class="small" style="margin-bottom:6px">Not covered yet:</div><div class="chips">'+miss.map(([k,l])=>`<span class="chip ${st.coverage[k]||'missing'}">${l}</span>`).join('')+'</div>':'<div class="small">Every area has come up.</div>');
+}
+async function copyText(t,msg){try{await navigator.clipboard.writeText(t);status(msg)}catch(e){status('Copy was blocked on this device.')}}
+function dl(blob,name,msg){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();status(msg)}
+function brief(){const st=cur.state;return JSON.stringify({title:cur.title,project:cur.project,context:cur.ctx,date:new Date(cur.created).toDateString(),summary:st.summary,decisions:st.decisions,actions:st.actions,answered:st.questions.filter(q=>q.status==='answered').map(q=>({q:q.question,a:q.answer})),open:st.questions.filter(q=>q.status!=='answered').map(q=>q.question),requirements:st.requirements,vague:st.vague,risks:st.conflicts,people:st.people})}
+async function genStories(){
+  if(busy)return;const st=cur.state;if(!st.requirements.length){status('Capture some requirements first.');return}
+  busy=true;$('storyBtn').disabled=true;status('Writing user stories and acceptance criteria…');
+  try{
+    const res=await ask(`You are a senior business analyst writing Jira user stories from meeting requirements. Meeting data (JSON):
+${brief()}
+
+Group related requirements into well-sized user stories (INVEST). For each story return: id ("S1"...), summary (Jira title, under 80 characters), story ("As a <role>, I want <capability>, so that <benefit>."), priority (Highest/High/Medium/Low), reqs (the requirement ids it covers), ac (array of 2-5 Gherkin scenarios, each one string: "Scenario: ...\\nGiven ...\\nWhen ...\\nThen ..." covering the happy path, key business rules and at least one exception). Use only what the data supports; where something is unknown, say so in a Then step like "Then <open question to confirm>". Return ONLY JSON: {"stories":[...]}.`);
+    cur.stories=res.stories||[];await save(cur);tab='jira';renderPanel();status(cur.stories.length+' stories ready.');
+  }catch(e){status(e&&e.message?'Could not write stories: '+e.message:'Could not write stories. Try again.')}
+  finally{busy=false;if($('storyBtn'))$('storyBtn').disabled=false}
+}
+function csvCell(v){v=String(v??'');return '"'+v.replace(/"/g,'""')+'"'}
+function storiesCsv(){const rows=[['Summary','Issue Type','Priority','Description','Labels']];
+  for(const x of cur.stories||[])rows.push([x.summary,'Story',x.priority||'Medium',x.story+'\n\nAcceptance criteria:\n'+(x.ac||[]).join('\n\n')+'\n\nRequirements: '+(x.reqs||[]).join(', ')+'\nSource meeting: '+cur.title,(cur.project||'').replace(/\s+/g,'-')]);
+  return rows.map(r=>r.map(csvCell).join(',')).join('\r\n')}
+function storiesMd(){return (cur.stories||[]).map(x=>`### ${x.id}: ${x.summary}\n${x.story}\n\nPriority: ${x.priority} · Requirements: ${(x.reqs||[]).join(', ')}\n\n\`\`\`gherkin\n${(x.ac||[]).join('\n\n')}\n\`\`\``).join('\n\n')}
+function setMailLink(){const a=$('mailOpen');if(a)a.href='mailto:?subject='+encodeURIComponent($('mailSubj').value)+'&body='+encodeURIComponent($('mailBody').value)}
+async function genMail(){
+  if(busy)return;busy=true;$('mailBtn').disabled=true;status('Drafting the follow-up email…');
+  try{
+    const res=await ask(`Write a concise, professional follow-up email from a senior business analyst to the meeting attendees. Meeting data (JSON):
+${brief()}
+
+Structure: one-line thanks and purpose; "Decisions" bullets; "Action items" bullets with owner and due date (write "Owner: TBD" if missing); "Open questions" bullets, each with who should answer if known; "Next steps" one or two lines. Plain text, short bullets with "- ", no markdown bold, no placeholders other than [Your name] in the sign-off. Return ONLY JSON: {"subject":"...","body":"..."}.`);
+    cur.email={subject:res.subject||('Follow-up: '+cur.title),body:res.body||''};await save(cur);
+    $('mailSubj').value=cur.email.subject;$('mailBody').value=cur.email.body;$('mailBox').style.display='block';setMailLink();status('Email drafted. Edit it, then copy or open it in Mail.');
+  }catch(e){status(e&&e.message?'Could not draft the email: '+e.message:'Could not draft the email. Try again.')}
+  finally{busy=false;$('mailBtn').disabled=false}
+}
+async function runPrep(){
+  if(busy)return;const t=$('prepIn').value.trim();if(!t){$('prepMsg').textContent='Paste an agenda, epic or notes first.';return}
+  cur.prep=t;busy=true;$('prepBtn').disabled=true;$('prepMsg').textContent='Preparing your question plan…';renderAsk();
+  try{norm(cur);const old=cur.state,res=await ask(prompt(t.slice(0,8000),1,1,'prep'));
+    const pick=k=>Array.isArray(res[k])?res[k]:old[k];
+    const ansd=old.questions.filter(q=>q.status!=='open');
+    cur.state=Object.assign(old,{summary:old.summary||res.summary||'',questions:ansd.concat((res.questions||[]).filter(q=>!ansd.some(o=>o.id===q.id)).map(q=>({...q,status:'open'}))),requirements:old.requirements.length?old.requirements:pick('requirements'),
+      coverage:res.coverage&&typeof res.coverage==='object'?res.coverage:old.coverage,glossary:pick('glossary'),people:pick('people'),recommendations:old.recommendations.length?old.recommendations:pick('recommendations')});
+    lastUpd=Date.now();await save(cur);renderPanel();$('prepMsg').textContent='Ready. Your top questions are under Ask next, and Coverage shows what the meeting still needs to cover.';
+  }catch(e){$('prepMsg').textContent=e&&e.message?'Could not prepare: '+e.message:'Could not prepare. Check your connection and try again.'}
+  finally{busy=false;$('prepBtn').disabled=false;renderAsk()}
+}
+$('prepBtn').onclick=runPrep;
+$('mailBtn').onclick=genMail;
+$('mailSubj').oninput=$('mailBody').oninput=()=>{if(cur){cur.email={subject:$('mailSubj').value,body:$('mailBody').value};dirtyMail=true;setMailLink()}};
+let dirtyMail=false;setInterval(()=>{if(dirtyMail&&cur){dirtyMail=false;save(cur)}},4000);
+$('mailCopy').onclick=()=>copyText($('mailSubj').value+'\n\n'+$('mailBody').value,'Email copied. Paste it into Outlook or Gmail.');
+$('proj').onchange=()=>{cur.project=$('proj').value.trim();save(cur)};
+$('prepIn').onchange=()=>{cur.prep=$('prepIn').value;save(cur)};
+
 $('newBtn').onclick=newMeeting;
 $('backBtn').onclick=()=>{if(listening&&dict){dict.stop().catch(()=>{});setMic(false)}renderHome()};
 $('mTitle').onchange=()=>{cur.title=$('mTitle').value.trim()||'New meeting';save(cur)};
@@ -419,7 +576,7 @@ $('upBtn').onclick=()=>$('file').click();
 $('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;const t=await f.text();$('file').value='';
   if(addText(t)){status(`Loaded ${f.name}.`);await save(cur);analyze()}};
 $('redoBtn').onclick=()=>{if(!cur.transcript){status('Add a transcript first.');return}
-  const asked=cur.state.questions.filter(q=>q.status==='asked'||q.status==='answered');cur.state={summary:'',requirements:[],questions:asked,recommendations:[],conflicts:[],diagram:{title:'',mermaid:''}};cur.done=0;analyze()};
+  const asked=cur.state.questions.filter(q=>q.status==='asked'||q.status==='answered');cur.state=Object.assign(emptyState(),{questions:asked,actions:cur.state.actions.filter(a=>a.done)});cur.done=0;analyze()};
 $('delBtn').onclick=()=>{$('confirm').style.display='block'};
 $('delNo').onclick=()=>{$('confirm').style.display='none'};
 $('delYes').onclick=async()=>{const id=cur.id;meetings=meetings.filter(m=>m.id!==id);lsSave();if(col){try{await col.doc(id).delete()}catch(e){}}renderHome()};
@@ -428,11 +585,18 @@ function noteMd(){
   const L=['---','date: '+iso,'type: meeting','tags: [meeting, requirements]',cur.ctx?'context: "'+cur.ctx.replace(/"/g,"'")+'"':null,'---','','# '+cur.title,'',s.summary||'',''].filter(x=>x!==null);
   const qa=s.questions.filter(q=>q.status==='answered').sort((a,b)=>(a.answeredAt||0)-(b.answeredAt||0));
   if(qa.length){L.push('## Q&A');qa.forEach(q=>L.push('- **Q:** '+q.question,'  **A:** '+q.answer+(q.answeredBy?' _('+q.answeredBy+')_':'')));L.push('')}
+  if(s.decisions.length){L.push('## Decisions');s.decisions.forEach(d=>L.push('- '+d.text+(d.by?' _('+d.by+')_':'')));L.push('')}
+  if(s.actions.length){L.push('## Action items');s.actions.forEach(a=>L.push('- ['+(a.done?'x':' ')+'] '+a.task+(a.owner?' — @'+a.owner.replace(/\s+/g,''):'')+(a.due?' (due '+a.due+')':'')));L.push('')}
   L.push('## Requirements');s.requirements.forEach(r=>L.push('- **'+r.id+'** ['+r.category+' · '+r.priority+(r.source==='inferred'?' · inferred':'')+'] '+r.text));L.push('');
   const op=s.questions.filter(q=>q.status!=='answered');
   if(op.length){L.push('## Open questions');op.forEach(q=>L.push('- [ ] '+q.question+' _('+q.why+')_'));L.push('')}
   if(s.recommendations.length){L.push('## Recommendations');s.recommendations.forEach(r=>L.push('- **'+r.title+':** '+r.detail));L.push('')}
   if(s.conflicts.length){L.push('## Conflicts, risks and assumptions');s.conflicts.forEach(c=>L.push('- **'+c.type+':** '+c.text));L.push('')}
+  if(s.vague.length){L.push('## Needs a measurable definition');s.vague.forEach(v=>L.push('- "'+v.phrase+'": '+v.ask));L.push('')}
+  L.push('## Coverage');AREAS.forEach(([k,l])=>L.push('- '+({covered:'✅',partial:'🟡'}[s.coverage[k]]||'⬜')+' '+l));L.push('');
+  if(s.people.length){L.push('## Stakeholders','','| Name | Role | Owns / cares about | Stance |','|---|---|---|---|');s.people.forEach(p=>L.push('| '+[p.name,p.role,p.areas,p.stance+(p.needsInput?', needs input':'')].map(x=>String(x||'').replace(/\|/g,'/')).join(' | ')+' |'));L.push('')}
+  if(s.glossary.length){L.push('## Glossary');s.glossary.forEach(g=>L.push('- **'+g.term+'**: '+g.meaning));L.push('')}
+  if((cur.stories||[]).length){L.push('## User stories','',storiesMd(),'')}
   if(s.diagram&&s.diagram.mermaid){L.push('## '+(s.diagram.title||'Process flow'),'','```mermaid',s.diagram.mermaid,'```','')}
   return L.join('\n');
 }
@@ -461,10 +625,15 @@ async function noteHtml(){
   const s=cur.state,e=esc,qa=s.questions.filter(q=>q.status==='answered'),op=s.questions.filter(q=>q.status!=='answered');
   let h=`<h1>${e(cur.title)}</h1><p><i>${new Date(cur.created).toLocaleDateString()}${cur.ctx?' · '+e(cur.ctx):''}</i></p><p>${e(s.summary)}</p>`;
   if(qa.length)h+='<h2>Q&amp;A</h2><ul>'+qa.map(q=>`<li><b>Q:</b> ${e(q.question)}<br><b>A:</b> ${e(q.answer)}${q.answeredBy?' <i>('+e(q.answeredBy)+')</i>':''}</li>`).join('')+'</ul>';
+  if(s.decisions.length)h+='<h2>Decisions</h2><ul>'+s.decisions.map(d=>`<li>${e(d.text)}${d.by?' <i>('+e(d.by)+')</i>':''}</li>`).join('')+'</ul>';
+  if(s.actions.length)h+='<h2>Action items</h2><ul>'+s.actions.map(a=>`<li>${a.done?'☑':'☐'} ${e(a.task)} — <b>${e(a.owner||'Owner TBD')}</b>${a.due?' (due '+e(a.due)+')':''}</li>`).join('')+'</ul>';
   h+='<h2>Requirements</h2><ul>'+s.requirements.map(r=>`<li><b>${e(r.id)}</b> [${e(r.category)} · ${e(r.priority)}${r.source==='inferred'?' · inferred':''}] ${e(r.text)}</li>`).join('')+'</ul>';
   if(op.length)h+='<h2>Open questions</h2><ul>'+op.map(q=>`<li>☐ ${e(q.question)} <i>(${e(q.why)})</i></li>`).join('')+'</ul>';
   if(s.recommendations.length)h+='<h2>Recommendations</h2><ul>'+s.recommendations.map(r=>`<li><b>${e(r.title)}:</b> ${e(r.detail)}</li>`).join('')+'</ul>';
   if(s.conflicts.length)h+='<h2>Conflicts, risks and assumptions</h2><ul>'+s.conflicts.map(c=>`<li><b>${e(c.type)}:</b> ${e(c.text)}</li>`).join('')+'</ul>';
+  if(s.vague.length)h+='<h2>Needs a measurable definition</h2><ul>'+s.vague.map(v=>`<li>"${e(v.phrase)}": ${e(v.ask)}</li>`).join('')+'</ul>';
+  if(s.people.length)h+='<h2>Stakeholders</h2><table border="1" cellpadding="4" style="border-collapse:collapse"><tr><th>Name</th><th>Role</th><th>Owns / cares about</th><th>Stance</th></tr>'+s.people.map(p=>`<tr><td>${e(p.name)}</td><td>${e(p.role)}</td><td>${e(p.areas)}</td><td>${e(p.stance)}${p.needsInput?', needs input':''}</td></tr>`).join('')+'</table>';
+  if(s.glossary.length)h+='<h2>Glossary</h2><ul>'+s.glossary.map(g=>`<li><b>${e(g.term)}</b>: ${e(g.meaning)}</li>`).join('')+'</ul>';
   const png=await diagramPng();if(png)h+=`<h2>${e(s.diagram.title||'Process flow')}</h2><img src="${png}" alt="Process flow diagram" style="max-width:100%">`;
   return h;
 }
