@@ -55,8 +55,8 @@ header .wrap{display:flex;align-items:center;gap:12px;justify-content:space-betw
 #mTitle{font-size:26px;font-weight:600;border:0;background:none;padding:4px 0;border-radius:0;letter-spacing:-.01em}
 @media(max-width:600px){#mTitle{font-size:21px}}
 #mTitle:focus{box-shadow:none;border-bottom:2px solid var(--acc)}
-.grid{display:grid;gap:0 24px}
-@media(min-width:960px){.grid{grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:start}.grid>.left{position:sticky;top:64px}}
+
+
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .row>*{flex:1 1 140px}
 textarea{min-height:130px;resize:vertical;line-height:1.5}
@@ -79,7 +79,7 @@ textarea{min-height:130px;resize:vertical;line-height:1.5}
 .tabs button{flex:none;border:0;border-radius:0;background:none;border-bottom:2px solid transparent;color:var(--mute);padding:0 12px;margin-bottom:-1px}
 .tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
 .tabs em{font-style:normal;margin-left:6px;font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:1px 7px}
-#panel{margin-top:0;border-top-left-radius:0;border-top-right-radius:0;border-top:0}
+
 .sum{font-size:15px;background:var(--accs);border-radius:8px;padding:12px 14px;margin:0 0 8px}
 .item{padding:14px 0;border-top:1px solid var(--line)}
 .sum+.item,.item:first-child{border-top:0}
@@ -151,6 +151,39 @@ textarea{min-height:130px;resize:vertical;line-height:1.5}
 .ask li small{display:block;color:var(--mute);font-size:13px;margin-top:2px}
 .spin{display:inline-block;width:10px;height:10px;border:2px solid var(--acc);border-right-color:transparent;border-radius:50%;animation:rot .8s linear infinite;margin-right:6px;vertical-align:-1px}
 @keyframes rot{to{transform:rotate(360deg)}}
+.mhead{position:sticky;top:55px;z-index:4;background:var(--bg);padding:8px 0 6px;margin:0 -2px}
+#meet .mhead .back{min-height:32px;font-size:14px}
+#mTitle{font-size:22px!important;padding:2px 0!important}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px;margin-top:8px}
+.seg button{min-height:38px;border:0;border-radius:7px;background:none;color:var(--mute);font-size:14px;padding:0 4px}
+.seg button[aria-current=true]{background:var(--ink);color:var(--panel)}
+.status{font-size:13px;color:var(--mute);margin:8px 2px 0}
+.status:empty{display:none}
+.view{display:none;max-width:900px;margin:0 auto}
+.view.on{display:block}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 10px}
+.hint:empty{display:none}
+.fields{display:grid;gap:12px;margin-top:10px}
+@media(min-width:640px){.fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+select{min-height:44px}
+.card.quiet{background:none}
+button.danger{color:var(--bad)}
+button.danger.solid{background:var(--bad);border-color:var(--bad);color:#fff}
+.livegrid{display:grid;gap:0 20px}
+@media(min-width:900px){.livegrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.livegrid .side{grid-row:1/span 2;grid-column:2;margin-top:16px}}
+.livegrid .side .ask{margin:16px 0 14px}
+@media(min-width:900px){.livegrid .side .ask{margin-top:0}}
+.micCard .live{border:0;background:none;padding:0;margin:0}
+#micBtn{min-height:56px;font-size:16px}
+.inCard summary{display:flex;flex-direction:column;gap:2px;cursor:pointer;min-height:44px;justify-content:center}
+.inCard summary .hint{margin:0}
+#panel,#dpanel{margin-top:0;border-top-left-radius:0;border-top-right-radius:0;border-top:0}
+#dpanel:empty{display:none}
+.view[data-view=analysis] .sum:empty{display:none}
+.view[data-view=analysis] .sum{margin:12px 0 4px}
+.sec{margin:22px 0 6px;font-size:13px;font-weight:600;color:var(--mute);letter-spacing:.01em}
+.sec:first-child{margin-top:4px}
+.dcard{display:none}.dcard.on{display:block}
 details summary{list-style:none}details summary::-webkit-details-marker{display:none}
 </style>
 </head>
@@ -179,93 +212,119 @@ details summary{list-style:none}details summary::-webkit-details-marker{display:
 </main>
 
 <main class="wrap" id="meet">
-  <button class="back" id="backBtn" type="button">← All meetings</button>
-  <input id="mTitle" aria-label="Meeting title">
-  <div class="grid"><div class="left">
-  <div class="card">
-    <label class="small" for="proj">Project</label>
-    <input id="proj" list="projList" placeholder="e.g. Carrier onboarding" autocomplete="off">
-    <datalist id="projList"></datalist>
-    <p class="small" style="margin:6px 0 12px">Meetings in the same project share memory: open questions carry forward and contradictions with earlier meetings get flagged.</p>
-    <label class="small" for="modeIn">Meeting type</label>
-    <select id="modeIn" style="margin-bottom:12px;min-height:44px"><option value="sales">D365 Sales (CRM discovery, fit/gap)</option><option value="general">General requirements</option></select>
-    <label class="small" for="ctx">Context for the agent (system, who's in the room)</label>
-    <input id="ctx" placeholder="e.g. D365 Sales, ops manager + 2 reps">
-  </div>
-  <details class="card prep" id="prepCard">
-    <summary><h3>Prep</h3><span class="small">Paste the agenda or a Jira epic before the meeting</span></summary>
-    <textarea id="prepIn" placeholder="Agenda, Jira epic, email thread or your own notes…" style="margin-top:12px"></textarea>
-    <div class="row" style="margin-top:10px"><button class="pri" id="prepBtn" type="button">Prepare questions</button></div>
-    <p class="small" id="prepMsg"></p>
-  </details>
-  <div class="card">
-    <h3>Capture</h3>
-    <p class="small">Listen live, dictate with your iPhone keyboard mic, paste captions or upload a .txt / .vtt / .srt transcript.</p>
-    <div class="live" id="live">
-      <button id="micBtn" type="button" aria-pressed="false"><span class="dot"></span><span id="micLbl">Start live listening</span></button>
-      <p class="small" id="micNote">Checking whether live listening works here…</p>
-      <div id="liveText" aria-live="polite"></div>
-      <p id="partial" class="small"></p>
-    </div>
-    <div class="ask" id="askNext" aria-live="polite"></div>
-    <div class="cov" id="covMini"></div>
-    <textarea id="inbox" placeholder="Paste transcript or notes here, or tap the mic on your iPhone keyboard and leave it running…"></textarea>
-    <label class="auto"><input type="checkbox" id="autoBox" checked> Auto-analyze every 30 seconds from this box (for iPhone keyboard dictation)</label>
-    <div class="row" style="margin-top:10px">
-      <button class="pri" id="addBtn" type="button">Add &amp; analyze</button>
-      <button id="upBtn" type="button">Upload file</button>
-      <input type="file" id="file" accept=".txt,.vtt,.srt,.md,text/plain" hidden>
-    </div>
+  <div class="mhead">
+    <button class="back" id="backBtn" type="button">← Meetings</button>
+    <input id="mTitle" aria-label="Meeting title">
+    <nav class="seg" id="seg" aria-label="Meeting sections">
+      <button type="button" data-v="setup">Setup</button>
+      <button type="button" data-v="live">Live</button>
+      <button type="button" data-v="analysis">Analysis</button>
+      <button type="button" data-v="deliver">Deliver</button>
+    </nav>
+    <p id="status" class="status" aria-live="polite"></p>
     <div class="bar" id="bar"><i id="barFill"></i></div>
-    <p class="small" id="status"></p>
   </div>
 
-  </div><div class="right">
-  <div class="tabs" role="tablist" id="tabs"></div>
-  <div class="card" id="panel"></div>
+  <section class="view" data-view="setup">
+    <div class="card">
+      <h3>Meeting details</h3>
+      <div class="fields">
+        <div><label class="small" for="proj">Project</label>
+        <input id="proj" list="projList" placeholder="Carrier onboarding" autocomplete="off"><datalist id="projList"></datalist></div>
+        <div><label class="small" for="modeIn">Meeting type</label>
+        <select id="modeIn"><option value="sales">D365 Sales discovery</option><option value="general">General requirements</option></select></div>
+      </div>
+      <label class="small" for="ctx" style="margin-top:12px">Who's in the room and what system</label>
+      <input id="ctx" placeholder="Ops manager and 2 sales reps, D365 Sales">
+      <p class="hint">Meetings in the same project share memory, so open questions carry forward and contradictions get flagged.</p>
+    </div>
+    <div class="card" id="prepCard">
+      <h3>Prep</h3>
+      <p class="hint" style="margin-top:2px">Paste the agenda, a Jira epic or an email thread. The AI builds your question plan before the meeting starts.</p>
+      <textarea id="prepIn" placeholder="Agenda, Jira epic or notes"></textarea>
+      <div class="row" style="margin-top:10px"><button class="pri" id="prepBtn" type="button">Prepare questions</button></div>
+      <p class="hint" id="prepMsg"></p>
+    </div>
+    <div class="card quiet">
+      <h3>Manage</h3>
+      <div class="row" style="margin-top:8px"><button id="redoBtn" type="button">Re-analyze from scratch</button><button id="delBtn" class="danger" type="button">Delete meeting</button></div>
+      <div id="confirm" style="display:none;margin-top:12px">
+        <p style="margin:0 0 8px">Delete this meeting and everything in it?</p>
+        <div class="row"><button class="danger solid" id="delYes" type="button">Delete</button><button id="delNo" type="button">Keep it</button></div>
+      </div>
+    </div>
+  </section>
 
-  <div class="card notes">
-    <h3>Explain to the business</h3>
-    <p class="small">Paste technical feedback from developers or Enterprise Applications. Get plain language with the options, effort and trade-offs, ready for stakeholders.</p>
-    <textarea id="techIn" placeholder="e.g. Plugin would need to run synchronously on opportunity update; async via Power Automate adds 1–2 min delay…" style="min-height:100px"></textarea>
-    <div class="row" style="margin-top:10px"><button class="pri" id="techBtn" type="button">Translate for the business</button></div>
-    <div id="techOut"></div>
-  </div>
-  <div class="card notes">
-    <h3>Adoption kit</h3>
-    <p class="small">Release notes, a quick-reference guide and a change announcement for users, built from the stories and decisions.</p>
-    <div class="row"><button class="pri" id="kitBtn" type="button">Build adoption kit</button></div>
-    <div id="kitOut"></div>
-  </div>
-  <div class="card notes">
-    <h3>Meeting notes</h3>
-    <p class="small">Summary, Q&amp;A, requirements, open questions, recommendations, risks and the diagram in one note. Obsidian shows the diagram live.</p>
-    <div class="row">
-      <button class="pri" id="obsBtn" type="button">Send to Obsidian</button>
-      <button id="mdDl" type="button">Download .md</button>
-      <button id="oneBtn" type="button">Copy for OneNote</button>
-      <button id="copyBtn" type="button">Copy Markdown</button>
+  <section class="view" data-view="live">
+    <div class="livegrid">
+      <div class="card micCard">
+        <div class="live" id="live">
+          <button id="micBtn" type="button" aria-pressed="false"><span class="dot"></span><span id="micLbl">Start live listening</span></button>
+          <p class="hint" id="micNote">Checking whether live listening works here…</p>
+          <div id="liveText" aria-live="polite"></div>
+          <p id="partial" class="hint"></p>
+        </div>
+      </div>
+      <div class="side">
+        <div class="ask" id="askNext" aria-live="polite"></div>
+        <div class="cov" id="covMini"></div>
+      </div>
+      <details class="card inCard" id="inCard">
+        <summary><h3>Type, paste or upload</h3><span class="hint">Keyboard dictation, captions or a transcript file</span></summary>
+        <textarea id="inbox" placeholder="Paste transcript or notes, or tap the keyboard mic and leave it running" style="margin-top:12px"></textarea>
+        <label class="auto"><input type="checkbox" id="autoBox" checked> Analyze this box every 30 seconds</label>
+        <div class="row" style="margin-top:6px">
+          <button class="pri" id="addBtn" type="button">Add and analyze</button>
+          <button id="upBtn" type="button">Upload .txt / .vtt</button>
+          <input type="file" id="file" accept=".txt,.vtt,.srt,.md,text/plain" hidden>
+        </div>
+      </details>
     </div>
-  </div>
-  <div class="card notes">
-    <h3>Follow-up email</h3>
-    <p class="small">A recap of decisions, action items with owners, and open questions, ready to send.</p>
-    <div class="row"><button class="pri" id="mailBtn" type="button">Draft follow-up email</button></div>
-    <div id="mailBox" style="display:none;margin-top:12px">
-      <input id="mailSubj" aria-label="Email subject">
-      <textarea id="mailBody" aria-label="Email body" style="min-height:260px;margin-top:8px"></textarea>
-      <div class="row" style="margin-top:10px"><button id="mailCopy" type="button">Copy email</button><a id="mailOpen" class="btnlink" href="#">Open in Mail</a></div>
+  </section>
+
+  <section class="view" data-view="analysis">
+    <p class="sum" id="sumBox"></p>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="card" id="panel"></div>
+  </section>
+
+  <section class="view" data-view="deliver">
+    <div class="tabs" role="tablist" id="dtabs"></div>
+    <div class="card" id="dpanel"></div>
+    <div class="card dcard" data-d="d_notes">
+      <h3>Meeting notes</h3>
+      <p class="hint">Everything from this meeting in one note. Obsidian shows the diagrams live.</p>
+      <div class="row">
+        <button class="pri" id="obsBtn" type="button">Send to Obsidian</button>
+        <button id="mdDl" type="button">Download .md</button>
+        <button id="oneBtn" type="button">Copy for OneNote</button>
+        <button id="copyBtn" type="button">Copy Markdown</button>
+      </div>
     </div>
-  </div>
-  <div class="row" style="margin:16px 0 40px">
-    <button id="redoBtn" type="button">Re-analyze all</button>
-    <button id="delBtn" type="button">Delete meeting</button>
-  </div>
-  </div></div>
-  <div class="card" id="confirm" style="display:none">
-    <p>Delete this meeting and everything in it?</p>
-    <div class="row"><button class="pri" id="delYes" type="button">Delete</button><button id="delNo" type="button">Keep it</button></div>
-  </div>
+    <div class="card dcard" data-d="d_notes">
+      <h3>Follow-up email</h3>
+      <p class="hint">Decisions, action items with owners, and open questions.</p>
+      <div class="row"><button class="pri" id="mailBtn" type="button">Draft follow-up email</button></div>
+      <div id="mailBox" style="display:none;margin-top:12px">
+        <input id="mailSubj" aria-label="Email subject">
+        <textarea id="mailBody" aria-label="Email body" style="min-height:260px;margin-top:8px"></textarea>
+        <div class="row" style="margin-top:10px"><button id="mailCopy" type="button">Copy email</button><a id="mailOpen" class="btnlink" href="#">Open in Mail</a></div>
+      </div>
+    </div>
+    <div class="card dcard" data-d="d_adopt">
+      <h3>Adoption kit</h3>
+      <p class="hint">Release notes, a quick-reference guide, a change announcement and a training outline.</p>
+      <div class="row"><button class="pri" id="kitBtn" type="button">Build adoption kit</button></div>
+      <div id="kitOut"></div>
+    </div>
+    <div class="card dcard" data-d="d_adopt">
+      <h3>Explain to the business</h3>
+      <p class="hint">Paste technical feedback and get plain language with options, effort and trade-offs.</p>
+      <textarea id="techIn" placeholder="Plugin would need to run synchronously on opportunity update…" style="min-height:100px"></textarea>
+      <div class="row" style="margin-top:10px"><button class="pri" id="techBtn" type="button">Translate for the business</button></div>
+      <div id="techOut"></div>
+    </div>
+  </section>
 </main>
 
 <script>
@@ -318,26 +377,20 @@ function newMeeting(){const m=blank();meetings.push(m);save(m);openMeeting(m.id)
 
 function openMeeting(id){
   cur=meetings.find(m=>m.id===id);if(!cur)return;norm(cur);
-  $('proj').value=cur.project;$('modeIn').value=cur.mode;$('prepIn').value=cur.prep;$('prepMsg').textContent='';$('prepCard').open=!cur.transcript&&!cur.state.questions.length;
+  $('proj').value=cur.project;$('modeIn').value=cur.mode;$('prepIn').value=cur.prep;$('prepMsg').textContent='';
   $('projList').innerHTML=[...new Set(meetings.map(m=>m.project).filter(Boolean))].map(p=>`<option value="${esc(p)}">`).join('');
   $('mailBox').style.display=cur.email?'block':'none';if(cur.email){$('mailSubj').value=cur.email.subject;$('mailBody').value=cur.email.body;setMailLink()}
   $('home').style.display='none';$('meet').style.display='block';
   $('mTitle').value=cur.title;$('ctx').value=cur.ctx||'';$('inbox').value='';$('confirm').style.display='none';
   status(cur.transcript?`${cur.transcript.length.toLocaleString()} characters of transcript analyzed so far.`:'');
+  view=!cur.transcript&&!cur.state.questions.length?'setup':'live';atab='g_req';dtab='d_notes';$('inCard').open=false;
   boxSent=0;boxLast=0;renderPanel();renderTech();renderKit();$('techIn').value='';if(typeof showLive==='function')showLive();window.scrollTo(0,0);
 }
 
 function status(t){$('status').textContent=t}
 
-function renderPanel(){
-  const st=cur.state;
-  const covN=areas().filter(a=>st.coverage[a[0]]==='covered').length;
-  const tabs=[['req','Requirements',st.requirements.length],['fg','Fit/gap',st.requirements.filter(r=>r.fit==='Custom').length+' gaps'],['da','Decisions & actions',st.decisions.length+st.actions.filter(a=>!a.done).length],['cov','Coverage',covN+'/'+areas().length],['flag','Vague',st.vague.length],['q','Questions',st.questions.filter(q=>(q.status||'open')==='open').length],['qa','Q&A',st.questions.filter(q=>q.status==='answered').length],['rec','Recommendations',st.recommendations.length],['risk','Conflicts & risks',st.conflicts.length],['dia','Diagrams',(st.diagram&&st.diagram.mermaid?1:0)+(st.diagramCurrent&&st.diagramCurrent.mermaid?1:0)],['ppl','People',st.people.length],['gl','Glossary',st.glossary.length],['jira','Jira stories',(cur.stories||[]).length],['trace','Traceability',traceRows().filter(r=>r.state==='traced').length+'/'+st.requirements.length]];
-  $('tabs').innerHTML=tabs.map(([k,l,n])=>`<button role="tab" type="button" aria-selected="${tab===k}" data-k="${k}">${l}<em>${n}</em></button>`).join('');
-  $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.k;renderPanel()});
-  const p=$('panel');let h='';
-  if(st.summary)h+=`<p class="sum">${esc(st.summary)}</p>`;
-  const none=t=>`<p class="small">${t}</p>`;
+function secHtml(tab){
+  const st=cur.state,none=t=>`<p class="small">${t}</p>`;let h='';
   if(tab==='req'){
     h+=st.requirements.length?st.requirements.map(r=>`<div class="item"><div><span class="tag">${esc(r.id)}</span><span class="tag">${esc(r.category)}</span>${r.source==='inferred'?'<span class="tag inf">Inferred</span>':''}${r.priority==='High'?'<span class="tag hi">High</span>':''}</div><p style="margin:6px 0 0">${esc(r.text)}</p>${r.need&&r.need!=='unclear'?`<div class="why"><b>Need:</b> ${esc(r.need)}</div>`:r.need==='unclear'?'<div class="why"><span class="tag inf">Need unclear</span>ask why</div>':''}${r.speaker||r.evidence?`<div class="why">${esc([r.speaker,r.evidence].filter(Boolean).join(' — '))}</div>`:''}</div>`).join(''):none('Requirements appear here once you add a transcript.');
   }else if(tab==='q'){
@@ -387,13 +440,42 @@ function renderPanel(){
   }else{
     h+=st.conflicts.length?st.conflicts.map(c=>`<div class="item"><span class="tag ${c.type==='Conflict'?'hi':''}">${esc(c.type)}</span><p style="margin:6px 0 0">${esc(c.text)}</p></div>`).join(''):none('Contradictions, risks and assumptions show up here.');
   }
-  p.innerHTML=h;
-  if(tab==='dia'&&st.diagram&&st.diagram.mermaid)drawDiagram($('dia'),st.diagram.mermaid);
-  if(tab==='dia'&&$('dia2'))drawDiagram($('dia2'),st.diagramCurrent.mermaid);
-  p.querySelectorAll('[data-a]').forEach(cb=>cb.onchange=()=>{const a=cur.state.actions.find(x=>x.id===cb.dataset.a);if(a){a.done=cb.checked;save(cur);renderPanel()}});
+  return h;
+}
+let view='live',atab='g_req',dtab='d_notes';
+const AGROUPS=()=>{const st=cur.state;return [
+  ['g_req','Requirements',st.requirements.length,[['req',''],['fg','Fit/gap']]],
+  ['g_q','Questions',st.questions.filter(q=>(q.status||'open')==='open').length,[['q','Open'],['qa','Answered']]],
+  ['g_da','Decisions',st.decisions.length+st.actions.filter(a=>!a.done).length,[['da','']]],
+  ['g_ins','Insights',st.vague.length+st.conflicts.length,[['cov','Coverage'],['flag','Vague wording'],['risk','Conflicts and risks'],['rec','Recommendations']]],
+  ['g_ppl','People',st.people.length,[['ppl',''],['gl','Glossary']]],
+  ['g_dia','Diagrams',(st.diagram&&st.diagram.mermaid?1:0)+(st.diagramCurrent&&st.diagramCurrent.mermaid?1:0),[['dia','']]]]};
+const DGROUPS=()=>[['d_notes','Notes & email','',null],['d_jira','Jira stories',(cur.stories||[]).length,[['jira','']]],['d_trace','Traceability',traceRows().filter(r=>r.state==='traced').length+'/'+cur.state.requirements.length,[['trace','']]],['d_adopt','Adoption','',null]];
+function tabBar(el,groups,sel,set){el.innerHTML=groups.map(([k,l,n])=>`<button role="tab" type="button" aria-selected="${sel===k}" data-k="${k}">${l}${n!==''&&n!=null?`<em>${n}</em>`:''}</button>`).join('');
+  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{set(b.dataset.k);renderPanel()})}
+function groupHtml(g){return g[3].map(([k,l])=>(g[3].length>1&&l?`<div class="sec">${l}</div>`:'')+secHtml(k)).join('')}
+function renderViews(){
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.dataset.view===view));
+  $('seg').querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b.dataset.v===view));
+  $('sumBox').textContent=cur.state.summary||'';
+  const ag=AGROUPS();if(!ag.some(g=>g[0]===atab))atab='g_req';
+  tabBar($('tabs'),ag,atab,k=>atab=k);$('panel').innerHTML=groupHtml(ag.find(g=>g[0]===atab));
+  const dg=DGROUPS(),d=dg.find(g=>g[0]===dtab)||dg[0];
+  tabBar($('dtabs'),dg,dtab,k=>dtab=k);$('dpanel').innerHTML=d[3]?groupHtml(d):'';
+  document.querySelectorAll('.dcard').forEach(c=>c.classList.toggle('on',c.dataset.d===dtab));
+}
+function setView(v){view=v;renderPanel();window.scrollTo(0,0)}
+function renderPanel(){
+  const st=cur.state;let h='';
+  const p=$('panel');
+  renderViews();
+  const D=document;
+  if($('dia'))drawDiagram($('dia'),st.diagram.mermaid);
+  if($('dia2'))drawDiagram($('dia2'),st.diagramCurrent.mermaid);
+  D.querySelectorAll('[data-a]').forEach(cb=>cb.onchange=()=>{const a=cur.state.actions.find(x=>x.id===cb.dataset.a);if(a){a.done=cb.checked;save(cur);renderPanel()}});
   if($('storyBtn'))$('storyBtn').onclick=genStories;
-  p.querySelectorAll('.jkey').forEach(i=>i.onchange=()=>{const x=(cur.stories||[]).find(y=>y.id===i.dataset.s);if(x){x.key=i.value.trim().toUpperCase();i.value=x.key;save(cur)}});
-  p.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{traceFilter=b.dataset.f;renderPanel()});
+  D.querySelectorAll('.jkey').forEach(i=>i.onchange=()=>{const x=(cur.stories||[]).find(y=>y.id===i.dataset.s);if(x){x.key=i.value.trim().toUpperCase();i.value=x.key;save(cur)}});
+  D.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{traceFilter=b.dataset.f;renderPanel()});
   if($('tcBtn'))$('tcBtn').onclick=genTests;
   if($('pwBtn'))$('pwBtn').onclick=()=>$('pwFile').click();
   if($('pwFile'))$('pwFile').onchange=importPw;
@@ -407,7 +489,7 @@ function renderPanel(){
   if($('storyMd'))$('storyMd').onclick=()=>copyText(storiesMd(),'Stories copied. Paste into Jira, Confluence or your notes.');
   renderCov();
   renderAsk();
-  p.querySelectorAll('.q input').forEach(cb=>cb.onchange=()=>{const q=cur.state.questions.find(x=>x.id===cb.dataset.id);if(q){q.status=cb.checked?'asked':'open';save(cur);renderPanel()}});
+  D.querySelectorAll('.q input').forEach(cb=>cb.onchange=()=>{const q=cur.state.questions.find(x=>x.id===cb.dataset.id);if(q){q.status=cb.checked?'asked':'open';save(cur);renderPanel()}});
 }
 
 let lastUpd=0;
@@ -513,7 +595,7 @@ async function analyze(){
         for(const r of cur.state.requirements)if(ot.has(r.id)&&ot.get(r.id)!==r.text&&cur.stories.some(x=>(x.reqs||[]).includes(r.id)))cur.stale[r.id]=true}
       cur.done=b;lastUpd=Date.now();await save(cur);renderPanel();
     }
-    $('barFill').style.width='100%';status('Up to date. Check the Questions tab for what to ask next.');
+    $('barFill').style.width='100%';status('Up to date. '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}));
   }catch(e){
     status(e&&e.code==='no_key'?'Add your Claude API key in Settings first.':e&&e.code==='bad_key'?'Claude rejected the API key. Check it in Settings.':e&&e.code==='api'?'Claude API error: '+e.message:e&&e.code==='rate_limited'?'Claude is busy. Wait a minute, then tap Add & analyze again; it picks up where it stopped.':'Analysis stopped partway. Tap Add & analyze to continue.');
   }finally{busy=false;renderAsk();['addBtn','redoBtn','upBtn'].forEach(b=>$(b).disabled=false);setTimeout(()=>$('bar').style.display='none',800)}
@@ -560,7 +642,7 @@ function webSpeech(){
 let wake=null;async function keepAwake(on){try{if(on&&navigator.wakeLock)wake=await navigator.wakeLock.request('screen');else if(wake){await wake.release();wake=null}}catch(e){}}
 (async()=>{dict=webSpeech();
   if(!dict){micUnavailable();return}
-  $('micNote').textContent='Tap to listen to the meeting live. The AI analyzes as you go and suggests questions to ask.';
+  $('micNote').textContent='The AI listens, analyzes about every 30 seconds and suggests what to ask.';
   dict.onPartial(({text})=>{heard++;$('partial').textContent=text});
   dict.onFinal(({text})=>{heard++;if(cur&&text&&text.trim()){addText(text);$('partial').textContent='';dirty=true;showLive()}});
   dict.onState(({state,reason})=>{if(state==='idle'&&listening){setMic(false);
@@ -599,7 +681,7 @@ async function genStories(){
 ${brief()}
 
 Group related requirements into well-sized user stories (INVEST). For each story return: id ("S1"...), summary (Jira title, under 80 characters), story ("As a <role>, I want <capability>, so that <benefit>."), priority (Highest/High/Medium/Low), reqs (the requirement ids it covers), ac (array of 2-5 Gherkin scenarios, each one string: "Scenario: ...\\nGiven ...\\nWhen ...\\nThen ..." covering the happy path, key business rules and at least one exception). Use only what the data supports; where something is unknown, say so in a Then step like "Then <open question to confirm>". Return ONLY JSON: {"stories":[...]}.`);
-    cur.stories=(res.stories||[]).map(x=>{const o=(cur.stories||[]).find(y=>y.id===x.id);return o&&o.key?{...x,key:o.key}:x});cur.stale={};await save(cur);tab='jira';renderPanel();status(cur.stories.length+' stories ready.');
+    cur.stories=(res.stories||[]).map(x=>{const o=(cur.stories||[]).find(y=>y.id===x.id);return o&&o.key?{...x,key:o.key}:x});cur.stale={};await save(cur);dtab='d_jira';view='deliver';renderPanel();status(cur.stories.length+' stories ready.');
   }catch(e){status(e&&e.message?'Could not write stories: '+e.message:'Could not write stories. Try again.')}
   finally{busy=false;if($('storyBtn'))$('storyBtn').disabled=false}
 }
@@ -629,7 +711,7 @@ async function runPrep(){
     const ansd=old.questions.filter(q=>q.status!=='open');
     cur.state=Object.assign(old,{summary:old.summary||res.summary||'',questions:ansd.concat((res.questions||[]).filter(q=>!ansd.some(o=>o.id===q.id)).map(q=>({...q,status:'open'}))),requirements:old.requirements.length?old.requirements:pick('requirements'),
       coverage:res.coverage&&typeof res.coverage==='object'?res.coverage:old.coverage,glossary:pick('glossary'),people:pick('people'),recommendations:old.recommendations.length?old.recommendations:pick('recommendations')});
-    lastUpd=Date.now();await save(cur);renderPanel();$('prepMsg').textContent='Ready. Your top questions are under Ask next, and Coverage shows what the meeting still needs to cover.';
+    lastUpd=Date.now();await save(cur);renderPanel();$('prepMsg').textContent='Ready. Your question plan is on the Live tab.';status('Question plan ready. Open Live when the meeting starts.');
   }catch(e){$('prepMsg').textContent=e&&e.message?'Could not prepare: '+e.message:'Could not prepare. Check your connection and try again.'}
   finally{busy=false;$('prepBtn').disabled=false;renderAsk()}
 }
@@ -645,7 +727,7 @@ function traceRows(){if(!cur)return [];const st=cur.state;return st.requirements
 function resText(r){const x=r.res;if(!x.passed&&!x.failed&&!x.skipped)return '<span class="small">not run</span>';
   return [x.passed?'<span class="pass">'+x.passed+' passed</span>':'',x.failed?'<span class="fail">'+x.failed+' failed</span>':'',x.skipped?x.skipped+' skipped':''].filter(Boolean).join(', ')}
 async function genTests(){
-  if(busy)return;if(!(cur.stories||[]).length){status('Generate Jira stories first, then test cases.');tab='jira';renderPanel();return}
+  if(busy)return;if(!(cur.stories||[]).length){status('Generate Jira stories first, then test cases.');dtab='d_jira';renderPanel();return}
   busy=true;$('tcBtn').disabled=true;status('Writing test cases from the acceptance criteria…');
   try{const res=await ask(`You are a senior QA analyst. From these user stories and their Gherkin acceptance criteria, write test cases.
 Stories (JSON): ${JSON.stringify(cur.stories)}
@@ -717,6 +799,7 @@ Write for sales users (not IT): 1) releaseNotes: what's new and why it matters, 
     cur.kit=k;await save(cur);renderKit();status('Adoption kit ready.');
   }catch(e){status(e&&e.message?'Could not build the kit: '+e.message:'Could not build the kit. Try again.')}finally{busy=false;$('kitBtn').disabled=false}
 }
+$('seg').querySelectorAll('button').forEach(b=>b.onclick=()=>setView(b.dataset.v));
 $('techBtn').onclick=genTech;$('kitBtn').onclick=genKit;
 $('modeIn').onchange=()=>{cur.mode=$('modeIn').value;save(cur);renderPanel()};
 $('prepBtn').onclick=runPrep;
