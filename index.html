@@ -93,6 +93,13 @@ textarea{min-height:130px;resize:vertical;line-height:1.5}
 .why{font-size:14px;color:var(--mute);margin-top:4px}
 .ask{border:1px solid var(--acc);border-radius:10px;padding:12px 14px;margin:0 0 14px;background:var(--accs)}
 .ask:empty{display:none}
+.dia{overflow-x:auto;background:light-dark(#fff,#f6f8fb);border-radius:8px;padding:10px}
+.dia svg{max-width:100%;height:auto}
+.dia pre{white-space:pre-wrap;font-size:13px;color:#333}
+.got{margin-top:10px;font-size:14px;border-top:1px solid var(--line);padding-top:8px}
+.got small{display:block;color:var(--mute);margin-top:2px}
+.notes{margin:16px 0 0}
+.notes .row button{flex:1 1 150px}
 .ask .hd{display:flex;justify-content:space-between;gap:10px;align-items:center;font-weight:600;font-size:14px;color:var(--acc)}
 .ask .hd span{font-weight:400;font-size:12px;color:var(--mute)}
 .ask ol{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:8px}
@@ -109,7 +116,7 @@ details summary{list-style:none}details summary::-webkit-details-marker{display:
 
 <main class="wrap" id="home">
   <details class="card" id="setCard" style="margin-top:0">
-    <summary style="min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer">Settings: Claude API key</summary>
+    <summary style="min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer">Settings: API key and Obsidian</summary>
     <p class="small">Your key stays on this phone (browser storage) and is sent only to api.anthropic.com. Get one at console.anthropic.com and set a monthly spend limit there.</p>
     <label class="small" for="keyIn">API key</label>
     <input id="keyIn" type="password" autocomplete="off" placeholder="sk-ant-...">
@@ -118,6 +125,10 @@ details summary{list-style:none}details summary::-webkit-details-marker{display:
       <option value="claude-haiku-5-5">Haiku 5.5 (cheapest, fast)</option>
       <option value="claude-sonnet-5-5">Sonnet 5.5 (sharper analysis, costs more)</option>
     </select>
+    <label class="small" for="vaultIn" style="margin-top:10px">Obsidian vault name (optional)</label>
+    <input id="vaultIn" autocomplete="off" placeholder="e.g. Work">
+    <label class="small" for="folderIn" style="margin-top:10px">Obsidian folder for meeting notes</label>
+    <input id="folderIn" autocomplete="off" placeholder="Meetings">
     <div class="row" style="margin-top:10px"><button class="pri" id="keySave" type="button">Save</button><button id="keyClear" type="button">Remove key</button></div>
     <p class="small" id="keyMsg"></p>
   </details>
@@ -157,8 +168,17 @@ details summary{list-style:none}details summary::-webkit-details-marker{display:
   <div class="tabs" role="tablist" id="tabs"></div>
   <div class="card" id="panel"></div>
 
+  <div class="card notes">
+    <h3>Meeting notes</h3>
+    <p class="small">Summary, Q&amp;A, requirements, open questions, recommendations, risks and the diagram in one note. Obsidian shows the diagram live.</p>
+    <div class="row">
+      <button class="pri" id="obsBtn" type="button">Send to Obsidian</button>
+      <button id="mdDl" type="button">Download .md</button>
+      <button id="oneBtn" type="button">Copy for OneNote</button>
+      <button id="copyBtn" type="button">Copy Markdown</button>
+    </div>
+  </div>
   <div class="row" style="margin:16px 0 40px">
-    <button id="copyBtn" type="button">Copy requirements doc</button>
     <button id="redoBtn" type="button">Re-analyze all</button>
     <button id="delBtn" type="button">Delete meeting</button>
   </div>
@@ -178,7 +198,7 @@ let db=null,col=null,sample=null,meetings=[],cur=null,tab='req',busy=false;
 const LS='ba-copilot-meetings';
 
 const blank=()=>({id:'m'+Date.now().toString(36),title:'New meeting',ctx:'',transcript:'',done:0,created:Date.now(),
-  state:{summary:'',requirements:[],questions:[],recommendations:[],conflicts:[]}});
+  state:{summary:'',requirements:[],questions:[],recommendations:[],conflicts:[],diagram:{title:'',mermaid:''}}});
 
 function lsLoad(){try{return JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){return []}}
 function lsSave(){try{localStorage.setItem(LS,JSON.stringify(meetings))}catch(e){}}
@@ -203,7 +223,7 @@ function renderHome(){
   }
   const s=[...meetings].sort((a,b)=>(b.updated||b.created)-(a.updated||a.created));
   hb.innerHTML='<div id="list">'+s.map(m=>{
-    const st=m.state||{},open=(st.questions||[]).filter(q=>q.status!=='asked').length;
+    const st=m.state||{},open=(st.questions||[]).filter(q=>(q.status||'open')==='open').length;
     return `<button class="mt" type="button" data-id="${esc(m.id)}"><span><b>${esc(m.title)}</b><span class="small">${new Date(m.created).toLocaleDateString()} · ${(st.requirements||[]).length} requirements · ${open} open questions</span></span><span aria-hidden="true">›</span></button>`}).join('')+'</div>';
   hb.querySelectorAll('.mt').forEach(b=>b.onclick=()=>openMeeting(b.dataset.id));
 }
@@ -222,7 +242,7 @@ function status(t){$('status').textContent=t}
 
 function renderPanel(){
   const st=cur.state;
-  const tabs=[['req','Requirements',st.requirements.length],['q','Questions',st.questions.filter(q=>q.status!=='asked').length],['rec','Recommendations',st.recommendations.length],['risk','Conflicts & risks',st.conflicts.length]];
+  const tabs=[['req','Requirements',st.requirements.length],['q','Questions',st.questions.filter(q=>(q.status||'open')==='open').length],['qa','Q&A',st.questions.filter(q=>q.status==='answered').length],['rec','Recommendations',st.recommendations.length],['risk','Conflicts & risks',st.conflicts.length],['dia','Diagram',st.diagram&&st.diagram.mermaid?1:0]];
   $('tabs').innerHTML=tabs.map(([k,l,n])=>`<button role="tab" type="button" aria-selected="${tab===k}" data-k="${k}">${l}<em>${n}</em></button>`).join('');
   $('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.k;renderPanel()});
   const p=$('panel');let h='';
@@ -231,14 +251,20 @@ function renderPanel(){
   if(tab==='req'){
     h+=st.requirements.length?st.requirements.map(r=>`<div class="item"><div><span class="tag">${esc(r.id)}</span><span class="tag">${esc(r.category)}</span>${r.source==='inferred'?'<span class="tag inf">Inferred</span>':''}${r.priority==='High'?'<span class="tag hi">High</span>':''}</div><p style="margin:6px 0 0">${esc(r.text)}</p>${r.speaker||r.evidence?`<div class="why">${esc([r.speaker,r.evidence].filter(Boolean).join(' — '))}</div>`:''}</div>`).join(''):none('Requirements appear here once you add a transcript.');
   }else if(tab==='q'){
-    const qs=[...st.questions].sort((a,b)=>(a.status==='asked')-(b.status==='asked')||(a.rank||99)-(b.rank||99));
-    h+=qs.length?qs.map(q=>`<div class="item q ${q.status==='asked'?'done':''}"><input type="checkbox" data-id="${esc(q.id)}" ${q.status==='asked'?'checked':''} aria-label="Mark asked"><div><div class="qt">${q.priority==='High'&&q.status!=='asked'?'<span class="tag hi">Ask now</span>':''}${esc(q.question)}</div><div class="why">${esc(q.why)}</div></div></div>`).join(''):none('The agent will suggest questions as gaps show up.');
+    const qs=st.questions.filter(q=>q.status!=='answered').sort((a,b)=>(a.status==='asked')-(b.status==='asked')||(a.rank||99)-(b.rank||99));
+    h+=qs.length?qs.map(q=>`<div class="item q ${q.status==='asked'?'done':''}"><input type="checkbox" data-id="${esc(q.id)}" ${q.status==='asked'?'checked':''} aria-label="Mark asked"><div><div class="qt">${q.priority==='High'&&(q.status||'open')==='open'?'<span class="tag hi">Ask now</span>':''}${esc(q.question)}</div><div class="why">${esc(q.why)}</div></div></div>`).join(''):none('The agent will suggest questions as gaps show up.');
+  }else if(tab==='qa'){
+    const qa=st.questions.filter(q=>q.status==='answered').sort((a,b)=>(a.answeredAt||0)-(b.answeredAt||0));
+    h+=qa.length?qa.map(q=>`<div class="item"><div class="qt"><b>Q:</b> ${esc(q.question)}</div><p style="margin:6px 0 0"><b>A:</b> ${esc(q.answer)}</p>${q.answeredBy?`<div class="why">${esc(q.answeredBy)}</div>`:''}</div>`).join(''):none('When a question is asked and answered in the meeting, the AI logs the answer here and adds it to your notes.');
+  }else if(tab==='dia'){
+    h+=st.diagram&&st.diagram.mermaid?`<h3 style="margin:4px 0 10px">${esc(st.diagram.title||'Process flow')}</h3><div id="dia" class="dia"><p class="small">Drawing…</p></div><p class="small">Exports to Obsidian as a live Mermaid diagram.</p>`:none('Once the process comes up in the conversation, the AI draws a flow diagram here.');
   }else if(tab==='rec'){
     h+=st.recommendations.length?st.recommendations.map(r=>`<div class="item"><b>${esc(r.title)}</b><p style="margin:4px 0 0">${esc(r.detail)}</p></div>`).join(''):none('Recommendations appear after analysis.');
   }else{
     h+=st.conflicts.length?st.conflicts.map(c=>`<div class="item"><span class="tag ${c.type==='Conflict'?'hi':''}">${esc(c.type)}</span><p style="margin:6px 0 0">${esc(c.text)}</p></div>`).join(''):none('Contradictions, risks and assumptions show up here.');
   }
   p.innerHTML=h;
+  if(tab==='dia'&&st.diagram&&st.diagram.mermaid)drawDiagram($('dia'),st.diagram.mermaid);
   renderAsk();
   p.querySelectorAll('.q input').forEach(cb=>cb.onchange=()=>{const q=cur.state.questions.find(x=>x.id===cb.dataset.id);if(q){q.status=cb.checked?'asked':'open';save(cur);renderPanel()}});
 }
@@ -246,10 +272,12 @@ function renderPanel(){
 let lastUpd=0;
 function renderAsk(){
   const a=$('askNext');if(!cur){a.innerHTML='';return}
-  const open=cur.state.questions.filter(q=>q.status!=='asked').sort((x,y)=>(x.rank||99)-(y.rank||99)).slice(0,3);
+  const open=cur.state.questions.filter(q=>(q.status||'open')==='open').sort((x,y)=>(x.rank||99)-(y.rank||99)).slice(0,3);
   if(!open.length&&!busy&&!listening){a.innerHTML='';return}
   const when=busy?'<span><i class="spin"></i>Analyzing…</span>':lastUpd?'<span>Updated '+new Date(lastUpd).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'</span>':'<span>Waiting for conversation…</span>';
   a.innerHTML='<div class="hd">Ask next'+when+'</div>'+(open.length?'<ol>'+open.map(q=>`<li><input type="checkbox" data-id="${esc(q.id)}" aria-label="Mark asked"><div>${esc(q.question)}<small>${esc(q.why)}</small></div></li>`).join('')+'</ol>':'');
+  const last=cur.state.questions.filter(q=>q.status==='answered').sort((x,y)=>(y.answeredAt||0)-(x.answeredAt||0))[0];
+  if(last&&a.innerHTML)a.insertAdjacentHTML('beforeend',`<div class="got"><b>Answered:</b> ${esc(last.question)}<small>${esc(last.answer)}</small></div>`);
   a.querySelectorAll('input').forEach(cb=>cb.onchange=()=>{const q=cur.state.questions.find(x=>x.id===cb.dataset.id);if(q){q.status='asked';save(cur);renderPanel()}});
 }
 function prompt(chunk,part,total){
@@ -267,12 +295,13 @@ ${chunk}
 
 Update the analysis with what the new segment adds. Rules:
 - requirements: functional, non-functional, business rules, data, integration, reporting, security. Each: id ("R1"...), category, text written as a clear "The system shall..." or rule statement, source "stated" if someone said it or "inferred" if you concluded it, speaker if known, evidence (a short paraphrase of what was said), priority High/Medium/Low. Merge duplicates, refine wording when new info arrives, never drop a stated requirement.
-- questions: the gaps a senior BA would ask about now (missing edge cases, volumes, roles, exceptions, approvals, data sources, success measures, untouched checklist areas). Each: id ("Q1"...), question, why (one line), priority High/Medium/Low, rank (1 = ask next), status "open". Remove an open question if the transcript has now answered it. At most 3 High.
+- questions: the gaps a senior BA would ask about now (missing edge cases, volumes, roles, exceptions, approvals, data sources, success measures, untouched checklist areas). Each: id ("Q1"...), question, why (one line), priority High/Medium/Low, rank (1 = ask next), status "open". When the conversation asks one of these questions (or any other important question) AND someone answers it, set status "answered" and add answer (1-2 sentences, what was actually said) and answeredBy (speaker if known). Add new entries for important questions someone else asked that got answered. Never drop an answered question; keep its answer, refine it if more detail comes. An open question the conversation made moot can be removed. At most 3 open High.
 - recommendations: practical advice (out-of-the-box vs custom, simpler process, phasing, risks to mitigate). Each: id, title, detail. Max 6.
 - conflicts: contradictions between speakers or with earlier statements, plus key risks and unverified assumptions. Each: type "Conflict"/"Risk"/"Assumption", text.
 - summary: 1-2 sentences on what this meeting is about and where it stands.
+- diagram: {title, mermaid}: a Mermaid "flowchart TD" of the process or system flow discussed so far (current or future state, whichever was discussed most). Max 15 nodes, short ids (A, B, C...), every label in double quotes, decisions as {"..."} diamonds, no styling, no subgraphs, no special characters except basic punctuation inside quotes. Use {"title":"","mermaid":""} until there is enough detail for a real flow.
 
-Return ONLY JSON with keys summary, requirements, questions, recommendations, conflicts.`;
+Return ONLY JSON with keys summary, requirements, questions, recommendations, conflicts, diagram.`;
 }
 
 function parse(t){const s=t.indexOf('{'),e=t.lastIndexOf('}');return JSON.parse(t.slice(s,e+1))}
@@ -303,10 +332,15 @@ async function analyze(){
       const [a,b]=list[k];$('barFill').style.width=(k/list.length*100)+'%';
       status(`Analyzing part ${k+1} of ${list.length}…`);
       const old=cur.state,res=await ask(prompt(cur.transcript.slice(a,b),k+1,list.length));
-      const keep=new Map((old.questions||[]).map(q=>[q.id,q.status]));
-      cur.state={summary:res.summary||old.summary||'',requirements:res.requirements||old.requirements,
-        questions:(res.questions||old.questions).map(q=>({...q,status:keep.get(q.id)==='asked'?'asked':(q.status||'open')})),
-        recommendations:res.recommendations||old.recommendations,conflicts:res.conflicts||old.conflicts};
+      const keep=new Map((old.questions||[]).map(q=>[q.id,q]));
+      const qs=(res.questions||old.questions).map(q=>{const o=keep.get(q.id);
+        if(q.status==='answered'&&q.answer){if(!o||o.status!=='answered')q.answeredAt=Date.now();else q.answeredAt=o.answeredAt;return q}
+        if(o&&o.status==='answered')return o;
+        return {...q,status:o&&o.status==='asked'?'asked':'open'}});
+      for(const o of old.questions||[])if(o.status==='answered'&&!qs.some(q=>q.id===o.id))qs.push(o);
+      const dg=res.diagram&&res.diagram.mermaid?res.diagram:(old.diagram||{title:'',mermaid:''});
+      cur.state={summary:res.summary||old.summary||'',requirements:res.requirements||old.requirements,questions:qs,
+        recommendations:res.recommendations||old.recommendations,conflicts:res.conflicts||old.conflicts,diagram:dg};
       cur.done=b;lastUpd=Date.now();await save(cur);renderPanel();
     }
     $('barFill').style.width='100%';status('Up to date. Check the Questions tab for what to ask next.');
@@ -385,24 +419,74 @@ $('upBtn').onclick=()=>$('file').click();
 $('file').onchange=async()=>{const f=$('file').files[0];if(!f)return;const t=await f.text();$('file').value='';
   if(addText(t)){status(`Loaded ${f.name}.`);await save(cur);analyze()}};
 $('redoBtn').onclick=()=>{if(!cur.transcript){status('Add a transcript first.');return}
-  const asked=cur.state.questions.filter(q=>q.status==='asked');cur.state={summary:'',requirements:[],questions:asked,recommendations:[],conflicts:[]};cur.done=0;analyze()};
+  const asked=cur.state.questions.filter(q=>q.status==='asked'||q.status==='answered');cur.state={summary:'',requirements:[],questions:asked,recommendations:[],conflicts:[],diagram:{title:'',mermaid:''}};cur.done=0;analyze()};
 $('delBtn').onclick=()=>{$('confirm').style.display='block'};
 $('delNo').onclick=()=>{$('confirm').style.display='none'};
 $('delYes').onclick=async()=>{const id=cur.id;meetings=meetings.filter(m=>m.id!==id);lsSave();if(col){try{await col.doc(id).delete()}catch(e){}}renderHome()};
-$('copyBtn').onclick=async()=>{
-  const s=cur.state,L=[`# ${cur.title}`,'',`Date: ${new Date(cur.created).toLocaleDateString()}`,cur.ctx?`Context: ${cur.ctx}`:'','',s.summary,'','## Requirements'];
-  s.requirements.forEach(r=>L.push(`- **${r.id}** [${r.category} · ${r.priority}${r.source==='inferred'?' · inferred':''}] ${r.text}`));
-  L.push('','## Open questions');s.questions.filter(q=>q.status!=='asked').forEach(q=>L.push(`- ${q.question} _(${q.why})_`));
-  L.push('','## Recommendations');s.recommendations.forEach(r=>L.push(`- **${r.title}:** ${r.detail}`));
-  L.push('','## Conflicts, risks and assumptions');s.conflicts.forEach(c=>L.push(`- ${c.type}: ${c.text}`));
-  try{await navigator.clipboard.writeText(L.join('\n'));status('Copied. Paste it into a doc, email or Jira.')}catch(e){status('Copy was blocked on this device.')}
-};
+function noteMd(){
+  const s=cur.state,d=new Date(cur.created),iso=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  const L=['---','date: '+iso,'type: meeting','tags: [meeting, requirements]',cur.ctx?'context: "'+cur.ctx.replace(/"/g,"'")+'"':null,'---','','# '+cur.title,'',s.summary||'',''].filter(x=>x!==null);
+  const qa=s.questions.filter(q=>q.status==='answered').sort((a,b)=>(a.answeredAt||0)-(b.answeredAt||0));
+  if(qa.length){L.push('## Q&A');qa.forEach(q=>L.push('- **Q:** '+q.question,'  **A:** '+q.answer+(q.answeredBy?' _('+q.answeredBy+')_':'')));L.push('')}
+  L.push('## Requirements');s.requirements.forEach(r=>L.push('- **'+r.id+'** ['+r.category+' · '+r.priority+(r.source==='inferred'?' · inferred':'')+'] '+r.text));L.push('');
+  const op=s.questions.filter(q=>q.status!=='answered');
+  if(op.length){L.push('## Open questions');op.forEach(q=>L.push('- [ ] '+q.question+' _('+q.why+')_'));L.push('')}
+  if(s.recommendations.length){L.push('## Recommendations');s.recommendations.forEach(r=>L.push('- **'+r.title+':** '+r.detail));L.push('')}
+  if(s.conflicts.length){L.push('## Conflicts, risks and assumptions');s.conflicts.forEach(c=>L.push('- **'+c.type+':** '+c.text));L.push('')}
+  if(s.diagram&&s.diagram.mermaid){L.push('## '+(s.diagram.title||'Process flow'),'','```mermaid',s.diagram.mermaid,'```','')}
+  return L.join('\n');
+}
+function fileName(){return (cur.title||'Meeting').replace(/[\\/:*?"<>|#^\[\]]/g,'-').trim()+' '+new Date(cur.created).toISOString().slice(0,10)}
+let mmP=null;
+function loadMermaid(){if(window.mermaid)return Promise.resolve(window.mermaid);
+  if(!mmP)mmP=new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js';
+    sc.onload=()=>{window.mermaid.initialize({startOnLoad:false,theme:'default',securityLevel:'strict',flowchart:{htmlLabels:false}});ok(window.mermaid)};sc.onerror=()=>{mmP=null;no()};document.head.appendChild(sc)});
+  return mmP}
+let mmN=0;
+async function renderSvg(code){const m=await loadMermaid();const r=await m.render('mm'+(++mmN),code);return r.svg}
+async function drawDiagram(el,code){
+  try{const svg=await renderSvg(code);el.innerHTML=svg}catch(e){el.innerHTML='';const pre=document.createElement('pre');pre.textContent=code;el.appendChild(pre)}
+}
+async function diagramPng(){
+  const dg=cur.state.diagram;if(!dg||!dg.mermaid)return '';
+  try{const svg=await renderSvg(dg.mermaid);const box=document.createElement('div');box.innerHTML=svg;const el=box.querySelector('svg');
+    const vb=(el.getAttribute('viewBox')||'0 0 800 600').split(/[ ,]+/).map(Number),w=Math.min(1400,vb[2]*1.5),h=w*vb[3]/vb[2];
+    el.setAttribute('width',w);el.setAttribute('height',h);
+    const img=new Image();const url='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(el));
+    await new Promise((ok,no)=>{img.onload=ok;img.onerror=no;img.src=url});
+    const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(img,0,0,w,h);
+    return c.toDataURL('image/png')}catch(e){return ''}
+}
+async function noteHtml(){
+  const s=cur.state,e=esc,qa=s.questions.filter(q=>q.status==='answered'),op=s.questions.filter(q=>q.status!=='answered');
+  let h=`<h1>${e(cur.title)}</h1><p><i>${new Date(cur.created).toLocaleDateString()}${cur.ctx?' · '+e(cur.ctx):''}</i></p><p>${e(s.summary)}</p>`;
+  if(qa.length)h+='<h2>Q&amp;A</h2><ul>'+qa.map(q=>`<li><b>Q:</b> ${e(q.question)}<br><b>A:</b> ${e(q.answer)}${q.answeredBy?' <i>('+e(q.answeredBy)+')</i>':''}</li>`).join('')+'</ul>';
+  h+='<h2>Requirements</h2><ul>'+s.requirements.map(r=>`<li><b>${e(r.id)}</b> [${e(r.category)} · ${e(r.priority)}${r.source==='inferred'?' · inferred':''}] ${e(r.text)}</li>`).join('')+'</ul>';
+  if(op.length)h+='<h2>Open questions</h2><ul>'+op.map(q=>`<li>☐ ${e(q.question)} <i>(${e(q.why)})</i></li>`).join('')+'</ul>';
+  if(s.recommendations.length)h+='<h2>Recommendations</h2><ul>'+s.recommendations.map(r=>`<li><b>${e(r.title)}:</b> ${e(r.detail)}</li>`).join('')+'</ul>';
+  if(s.conflicts.length)h+='<h2>Conflicts, risks and assumptions</h2><ul>'+s.conflicts.map(c=>`<li><b>${e(c.type)}:</b> ${e(c.text)}</li>`).join('')+'</ul>';
+  const png=await diagramPng();if(png)h+=`<h2>${e(s.diagram.title||'Process flow')}</h2><img src="${png}" alt="Process flow diagram" style="max-width:100%">`;
+  return h;
+}
+$('obsBtn').onclick=()=>{
+  const md=noteMd(),file=(settings.folder?settings.folder.replace(/\/+$/,'')+'/':'')+fileName();
+  let url='obsidian://new?'+(settings.vault?'vault='+encodeURIComponent(settings.vault)+'&':'')+'file='+encodeURIComponent(file)+'&overwrite=true&content='+encodeURIComponent(md);
+  if(url.length>60000){status('This note is too long to send directly. Use Download .md and save it into your vault, or Copy Markdown.');return}
+  status('Opening Obsidian… If nothing happens, install Obsidian or use Download .md.');location.href=url};
+$('mdDl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([noteMd()],{type:'text/markdown'}));a.download=fileName()+'.md';document.body.appendChild(a);a.click();a.remove();
+  status('Downloaded. On iPhone: Files > Downloads, then move it into your Obsidian vault folder.')};
+$('copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText(noteMd());status('Markdown copied. Paste it into Obsidian, Notion, Jira or an email.')}catch(e){status('Copy was blocked on this device.')}};
+$('oneBtn').onclick=()=>{status('Preparing the note…');
+  const html=noteHtml().then(h=>new Blob(['<meta charset="utf-8">'+h],{type:'text/html'}));
+  const txt=new Blob([noteMd()],{type:'text/plain'});
+  try{navigator.clipboard.write([new ClipboardItem({'text/html':html,'text/plain':txt})]).then(()=>status('Copied with formatting. Open OneNote, tap a page and paste.'),()=>status('Copy was blocked on this device. Try Copy Markdown instead.'))}
+  catch(e){status('This browser can\'t copy formatted text. Use Copy Markdown instead.')}};
 
-const settings={key:'',model:'claude-haiku-5-5'};
+const settings={key:'',model:'claude-haiku-5-5',vault:'',folder:'Meetings'};
 try{Object.assign(settings,JSON.parse(localStorage.getItem('ba-copilot-settings')||'{}'))}catch(e){}
-$('keyIn').value=settings.key;$('modelIn').value=settings.model;
+$('keyIn').value=settings.key;$('modelIn').value=settings.model;$('vaultIn').value=settings.vault||'';$('folderIn').value=settings.folder||'';
 if(!settings.key)$('setCard').open=true;
-$('keySave').onclick=()=>{settings.key=$('keyIn').value.trim();settings.model=$('modelIn').value;
+$('keySave').onclick=()=>{settings.key=$('keyIn').value.trim();settings.model=$('modelIn').value;settings.vault=$('vaultIn').value.trim();settings.folder=$('folderIn').value.trim();
   try{localStorage.setItem('ba-copilot-settings',JSON.stringify(settings));$('keyMsg').textContent='Saved on this device.'}catch(e){$('keyMsg').textContent='This browser blocked saving; the key works until you close the page.'}};
 $('keyClear').onclick=()=>{settings.key='';$('keyIn').value='';try{localStorage.setItem('ba-copilot-settings',JSON.stringify(settings))}catch(e){}$('keyMsg').textContent='Key removed.'};
 meetings=lsLoad();renderHome();
