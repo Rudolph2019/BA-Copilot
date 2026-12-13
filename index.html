@@ -285,7 +285,7 @@ details summary{list-style:none}details summary::-webkit-details-marker{display:
       <div class="side">
         <div class="ask" id="askNext" aria-live="polite"></div>
         <div class="cov" id="covMini"></div>
-        <div class="card mini" id="diaMini" style="display:none">
+        <div class="card mini" id="diaMini">
           <div class="hd"><b id="diaMiniT">Process diagram</b><span class="small">New steps glow as they're added</span></div>
           <div class="dia" id="diaMiniD"></div>
           <div class="row" style="margin-top:10px"><button type="button" data-walk="diaMiniD" id="miniWalk">▶ Walk through</button><button type="button" id="miniLucid">Copy for Lucidchart</button><a class="btnlink" id="miniLucidOpen" href="https://lucid.app/lucidchart" target="_blank" rel="noopener">Open Lucidchart</a></div>
@@ -424,7 +424,7 @@ function secHtml(tab){
     h+=qa.length?qa.map(q=>`<div class="item"><div class="qt"><b>Q:</b> ${esc(q.question)}</div><p style="margin:6px 0 0"><b>A:</b> ${esc(q.answer)}</p>${q.answeredBy?`<div class="why">${esc(q.answeredBy)}</div>`:''}</div>`).join(''):none('When a question is asked and answered in the meeting, the AI logs the answer here and adds it to your notes.');
   }else if(tab==='dia'){
     if(st.diagramCurrent&&st.diagramCurrent.mermaid)h+=`<h3 style="margin:4px 0 10px">Current state: ${esc(st.diagramCurrent.title||'How it works today')}</h3><div id="dia2" class="dia"><p class="small">Drawing…</p></div><div class="row" style="margin-top:8px"><button type="button" data-walk="dia2">▶ Walk through</button><button type="button" data-lucid="current">${STANDALONE?'Copy for Lucidchart':'Send to Lucidchart'}</button>${lucidLink('current')}</div><h3 style="margin:18px 0 0">Future state</h3>`;
-    h+=st.diagram&&st.diagram.mermaid?`<h3 style="margin:4px 0 10px">${esc(st.diagram.title||'Process flow')}</h3><div id="dia" class="dia"><p class="small">Drawing…</p></div><div class="row" style="margin-top:8px"><button type="button" data-walk="dia">▶ Walk through</button><button type="button" data-lucid="future">${STANDALONE?'Copy for Lucidchart':'Send to Lucidchart'}</button>${lucidLink('future')}</div><p class="small">${STANDALONE?'In Lucidchart, paste onto the canvas to get an editable diagram.':'Creates an editable Lucidchart document in your Lucid account.'} Obsidian notes include it as a live Mermaid diagram.</p>`:none('Once the process comes up in the conversation, the AI draws a flow diagram here.');
+    h+=st.diagram&&st.diagram.mermaid?`<h3 style="margin:4px 0 10px">${esc(st.diagram.title||'Process flow')}</h3><div id="dia" class="dia"><p class="small">Drawing…</p></div><div class="row" style="margin-top:8px"><button type="button" data-walk="dia">▶ Walk through</button><button type="button" data-lucid="future">${STANDALONE?'Copy for Lucidchart':'Send to Lucidchart'}</button>${lucidLink('future')}</div><p class="small">${STANDALONE?'In Lucidchart, paste onto the canvas to get an editable diagram.':'Creates an editable Lucidchart document in your Lucid account.'} Obsidian notes include it as a live Mermaid diagram.</p>`:(none('Once the process comes up in the conversation, the AI draws current- and future-state diagrams here.')+'<button type="button" class="pri" data-draw="1">Draw diagram now</button>');
   }else if(tab==='da'){
     h+='<h3 style="margin:4px 0">Decisions</h3>'+(st.decisions.length?st.decisions.map(d=>`<div class="item"><span class="tag">${esc(d.id)}</span>${esc(d.text)}${d.by?`<div class="why">${esc(d.by)}</div>`:''}</div>`).join(''):none('Agreements show up here as they happen.'));
     h+='<h3 style="margin:18px 0 4px">Action items</h3>'+(st.actions.length?st.actions.map(a=>`<div class="item act ${a.done?'done':''}"><input type="checkbox" data-a="${esc(a.id)}" ${a.done?'checked':''} aria-label="Mark done"><div><div class="at">${esc(a.task)}</div><div class="why">${esc(a.owner||'Owner not set')}${a.due?' · due '+esc(a.due):''}</div></div></div>`).join(''):none('Commitments like "I\'ll send the file Friday" show up here with owner and date.'));
@@ -496,6 +496,7 @@ function renderPanel(){
   if($('dia'))drawDiagram($('dia'),st.diagram.mermaid);
   if($('dia2'))drawDiagram($('dia2'),st.diagramCurrent.mermaid);
   D.querySelectorAll('[data-a]').forEach(cb=>cb.onchange=()=>{const a=cur.state.actions.find(x=>x.id===cb.dataset.a);if(a){a.done=cb.checked;save(cur);renderPanel()}});
+  D.querySelectorAll('[data-draw]').forEach(b=>b.onclick=()=>genDiagram(false));
   D.querySelectorAll('[data-walk]').forEach(b=>b.onclick=()=>walk($(b.dataset.walk),b));
   D.querySelectorAll('[data-lucid]').forEach(b=>b.onclick=()=>lucidSend(b.dataset.lucid));
   renderMini();
@@ -622,6 +623,7 @@ async function analyze(){
       cur.done=b;lastUpd=Date.now();await save(cur);renderPanel();
     }
     lucidAuto();
+    if(!(cur.state.diagram&&cur.state.diagram.mermaid)&&(cur.state.requirements.length>=2||cur.transcript.length>1500)&&Date.now()-lastDiagTry>120000)genDiagram(true);
     $('barFill').style.width='100%';status('Up to date. '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}));
   }catch(e){
     status(e&&e.code==='no_key'?'Add your Claude API key in Settings first.':e&&e.code==='bad_key'?'Claude rejected the API key. Check it in Settings.':e&&e.code==='api'?'Claude API error: '+e.message:e&&e.code==='rate_limited'?'Claude is busy. Wait a minute, then tap Add & analyze again; it picks up where it stopped.':'Analysis stopped partway. Tap Add & analyze to continue.');
@@ -829,11 +831,35 @@ Write for sales users (not IT): 1) releaseNotes: what's new and why it matters, 
 $('seg').querySelectorAll('button').forEach(b=>b.onclick=()=>setView(b.dataset.v));
 $('techBtn').onclick=genTech;$('kitBtn').onclick=genKit;
 $('modeIn').onchange=()=>{cur.mode=$('modeIn').value;save(cur);renderPanel()};
-let miniCode='';
+let miniCode='',diagBusy=false,lastDiagTry=0;
+async function genDiagram(auto){
+  if(diagBusy||!cur)return;const st=cur.state;
+  if(!cur.transcript.trim()&&!st.requirements.length&&!cur.prep){if(!auto)status('Capture some of the conversation first, then draw the diagram.');return}
+  diagBusy=true;lastDiagTry=Date.now();renderMini();if(!auto)status('Drawing the process diagram…');
+  try{const r=await ask(`You are a senior business analyst drawing process diagrams from a requirements meeting.
+Meeting context: ${cur.ctx||''}
+Requirements (JSON): ${JSON.stringify(st.requirements.map(x=>({id:x.id,text:x.text})))}
+Decisions: ${JSON.stringify(st.decisions.map(d=>d.text))}
+Prep notes: ${(cur.prep||'').slice(0,1500)}
+Latest conversation:
+<<<${cur.transcript.slice(-6000)}>>>
+
+Draw the process being discussed. "future" is how it should work (always draw this, inferring a sensible flow from the requirements if needed). "current" is how it works today, only if today's process was described, else empty strings.
+Mermaid rules: start with "flowchart TD", 4-15 nodes, short ids (A, B, C...), every label in double quotes like A["Label"], decisions as B{"Question?"} with labeled edges like B -->|Yes| C, no styling, no subgraphs, no parentheses or quotes inside labels.
+Return ONLY JSON: {"future":{"title":"","mermaid":""},"current":{"title":"","mermaid":""}}`);
+    if(r.future&&r.future.mermaid){st.diagram=r.future}
+    if(r.current&&r.current.mermaid&&!(st.diagramCurrent&&st.diagramCurrent.mermaid))st.diagramCurrent=r.current;
+    await save(cur);if(!auto)status(st.diagram.mermaid?'Diagram ready.':'Not enough detail yet to draw the process.');
+  }catch(e){if(!auto)status(e&&e.message?'Could not draw the diagram: '+e.message:'Could not draw the diagram. Try again.')}
+  finally{diagBusy=false;renderPanel()}
+}
 function lucidLink(kind){const l=cur.lucid&&cur.lucid[kind];return l&&l.url?`<a class="btnlink" href="${esc(l.url)}" target="_blank" rel="noopener">Open in Lucid</a>`:'<a class="btnlink" href="https://lucid.app/lucidchart" target="_blank" rel="noopener">Open Lucidchart</a>'}
 function renderMini(){
   const st=cur.state,dg=st.diagram&&st.diagram.mermaid?st.diagram:st.diagramCurrent&&st.diagramCurrent.mermaid?st.diagramCurrent:null;
-  const box=$('diaMini');if(!dg){box.style.display='none';miniCode='';return}
+  const box=$('diaMini');box.style.display='block';
+  if(!dg){miniCode='';$('diaMiniT').textContent='Process diagram';$('diaMiniD').classList.remove('anim');$('diaMiniD').innerHTML=diagBusy?'<p class="small"><i class="spin"></i>Drawing the process…</p>':'<p class="small">The diagram appears once the process comes up. You can also draw it now from what has been captured.</p><button type="button" class="pri" id="drawNow" style="width:100%">Draw diagram now</button>';
+    if($('drawNow'))$('drawNow').onclick=()=>genDiagram(false);$('miniWalk').style.display='none';return}
+  $('miniWalk').style.display='';
   box.style.display='block';$('diaMiniT').textContent=(dg===st.diagram?'Future state: ':'Current state: ')+(dg.title||'Process');
   const kind=dg===st.diagram?'future':'current';box.dataset.kind=kind;
   const l=cur.lucid&&cur.lucid[kind];const a=$('miniLucidOpen');a.href=l&&l.url?l.url:'https://lucid.app/lucidchart';a.textContent=l&&l.url?'Open in Lucid':'Open Lucidchart';
@@ -921,7 +947,7 @@ async function drawDiagram(el,code){
     el.querySelectorAll('.flowchart-link').forEach((p,i)=>{if(!prev)p.style.animationDelay=(nodes.length*90)+'ms'});
     seenNodes[el.id]=new Set(keys);
     const cap=document.createElement('p');cap.className='walkcap';el.appendChild(cap);
-  }catch(e){el.innerHTML='';const pre=document.createElement('pre');pre.textContent=code;el.appendChild(pre)}
+  }catch(e){el.classList.remove('anim');el.innerHTML='<p class="small">This diagram couldn\'t be drawn (the AI wrote invalid diagram code). Tap Draw diagram again to redo it.</p><button type="button" class="pri redraw" style="width:100%;margin-bottom:8px">Draw diagram again</button>';el.querySelector('.redraw').onclick=()=>genDiagram(false);const pre=document.createElement('pre');pre.textContent=code;el.appendChild(pre)}
 }
 const walks={};
 function walk(el,btn){
