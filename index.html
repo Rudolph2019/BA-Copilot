@@ -178,6 +178,8 @@ textarea{min-height:130px;resize:vertical;line-height:1.5}
 .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px;margin-top:8px}
 .seg button{min-height:38px;border:0;border-radius:7px;background:none;color:var(--mute);font-size:14px;padding:0 4px}
 .seg button[aria-current=true]{background:var(--ink);color:var(--panel)}
+.keybar{display:flex;gap:10px;align-items:center;justify-content:space-between;background:var(--warns);color:var(--warn);border-radius:10px;padding:10px 12px;margin-top:8px;font-size:14px}
+.keybar button{flex:none;min-height:40px}
 .status{font-size:13px;color:var(--mute);margin:8px 2px 0}
 .status:empty{display:none}
 .view{display:none;max-width:900px;margin:0 auto}
@@ -242,6 +244,7 @@ details summary{list-style:none}details summary::-webkit-details-marker{display:
       <button type="button" data-v="analysis">Analysis</button>
       <button type="button" data-v="deliver">Deliver</button>
     </nav>
+    <div class="keybar" id="keyBar" style="display:none"><span>Add your Claude API key so the AI can analyze. Your transcript is kept.</span><button type="button" class="pri" id="keyGo">Add API key</button></div>
     <p id="status" class="status" aria-live="polite"></p>
     <div class="bar" id="bar"><i id="barFill"></i></div>
   </div>
@@ -417,7 +420,7 @@ function openMeeting(id){
   $('mTitle').value=cur.title;$('ctx').value=cur.ctx||'';$('inbox').value='';$('confirm').style.display='none';
   status(cur.transcript?`${cur.transcript.length.toLocaleString()} characters of transcript analyzed so far.`:'');
   view=!cur.transcript&&!cur.state.questions.length?'setup':'live';atab='g_req';dtab='d_notes';$('inCard').open=false;
-  miniCode='';boxSent=0;boxLast=0;renderPanel();renderTech();renderKit();$('techIn').value='';if(typeof showLive==='function')showLive();window.scrollTo(0,0);
+  miniCode='';boxSent=0;boxLast=0;keyBarShow();renderPanel();renderTech();renderKit();$('techIn').value='';if(typeof showLive==='function')showLive();window.scrollTo(0,0);
 }
 
 function status(t){$('status').textContent=t}
@@ -535,6 +538,7 @@ function renderAsk(){
   const a=$('askNext');if(!cur){a.innerHTML='';return}renderCov();
   const open=cur.state.questions.filter(q=>(q.status||'open')==='open').sort((x,y)=>(x.rank||99)-(y.rank||99)).slice(0,3);
   if(!open.length&&!busy&&!listening){a.innerHTML='';return}
+  if(STANDALONE&&!settings.key){a.innerHTML='<div class="hd">Ask next<span>Needs your API key</span></div><p class="small" style="margin:6px 0 0">Questions appear here once the AI can analyze. Tap Add API key above.</p>';return}
   const when=busy?'<span><i class="spin"></i>Analyzing…</span>':lastUpd?'<span>Updated '+new Date(lastUpd).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'</span>':'<span>Waiting for conversation…</span>';
   a.innerHTML='<div class="hd">Ask next'+when+'</div>'+(open.length?'<ol>'+open.map(q=>`<li><input type="checkbox" data-id="${esc(q.id)}" aria-label="Mark asked"><div>${esc(q.question)}<small>${esc(q.why)}</small></div></li>`).join('')+'</ol>':'');
   const last=cur.state.questions.filter(q=>q.status==='answered').sort((x,y)=>(y.answeredAt||0)-(x.answeredAt||0))[0];
@@ -607,7 +611,7 @@ function chunks(from){
 
 async function analyze(){
   if(busy)return;
-  if(!settings.key){status('Add your Claude API key in Settings on the main screen first.');return}
+  if(!settings.key){keyBarShow();return}
   const list=chunks(cur.done||0);if(!list.length){status('Nothing new to analyze.');return}
   busy=true;renderAsk();['addBtn','redoBtn','upBtn'].forEach(b=>$(b).disabled=true);$('bar').style.display='block';
   try{
@@ -1110,8 +1114,11 @@ const settings={key:'',model:'claude-haiku-5-5',vault:'',folder:'Meetings'};
 try{Object.assign(settings,JSON.parse(localStorage.getItem('ba-copilot-settings')||'{}'))}catch(e){}
 $('keyIn').value=settings.key;$('modelIn').value=settings.model;$('vaultIn').value=settings.vault||'';$('folderIn').value=settings.folder||'';
 if(!settings.key)$('setCard').open=true;
+function keyBarShow(){$('keyBar').style.display=settings.key?'none':'flex'}
+let keyFrom=null;
+$('keyGo').onclick=()=>{keyFrom=cur&&cur.id;renderHome();$('setCard').open=true;$('setCard').scrollIntoView({block:'start'});setTimeout(()=>$('keyIn').focus(),300)};
 $('keySave').onclick=()=>{settings.key=$('keyIn').value.trim();settings.model=$('modelIn').value;settings.vault=$('vaultIn').value.trim();settings.folder=$('folderIn').value.trim();
-  try{localStorage.setItem('ba-copilot-settings',JSON.stringify(settings));$('keyMsg').textContent='Saved on this device.'}catch(e){$('keyMsg').textContent='This browser blocked saving; the key works until you close the page.'}};
+  try{localStorage.setItem('ba-copilot-settings',JSON.stringify(settings));$('keyMsg').textContent='Saved on this device.';keyBarShow();if(settings.key&&keyFrom){const id=keyFrom;keyFrom=null;openMeeting(id);view='live';renderPanel();analyze()}}catch(e){$('keyMsg').textContent='This browser blocked saving; the key works until you close the page.'}};
 $('keyClear').onclick=()=>{settings.key='';$('keyIn').value='';try{localStorage.setItem('ba-copilot-settings',JSON.stringify(settings))}catch(e){}$('keyMsg').textContent='Key removed.'};
 meetings=lsLoad();renderHome();
 }
