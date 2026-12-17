@@ -217,8 +217,12 @@ details summary{list-style:none}details summary::-webkit-details-marker{display:
   <details class="card" id="setCard" style="margin-top:0">
     <summary style="min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer">Settings: API key and Obsidian</summary>
     <p class="small">Your key stays on this phone (browser storage) and is sent only to api.anthropic.com. Get one at console.anthropic.com and set a monthly spend limit there.</p>
+    <p class="small" id="modeNote" style="display:none;color:var(--warn)"></p>
+    <form id="keyForm" autocomplete="on">
+    <input id="keyUser" name="username" autocomplete="username" value="BA Copilot API key" readonly aria-hidden="true" tabindex="-1" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
     <label class="small" for="keyIn">API key</label>
-    <input id="keyIn" type="password" autocomplete="off" placeholder="sk-ant-...">
+    <input id="keyIn" name="password" type="password" autocomplete="current-password" placeholder="sk-ant-...">
+    <p class="small" id="keyState"></p>
     <label class="small" for="modelIn" style="display:block;margin-top:10px">Model</label>
     <select id="modelIn" style="width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 10px">
       <option value="claude-haiku-5-5">Haiku 5.5 (cheapest, fast)</option>
@@ -228,8 +232,9 @@ details summary{list-style:none}details summary::-webkit-details-marker{display:
     <input id="vaultIn" autocomplete="off" placeholder="e.g. Work">
     <label class="small" for="folderIn" style="margin-top:10px">Obsidian folder for meeting notes</label>
     <input id="folderIn" autocomplete="off" placeholder="Meetings">
-    <div class="row" style="margin-top:10px"><button class="pri" id="keySave" type="button">Save</button><button id="keyClear" type="button">Remove key</button></div>
+    <div class="row" style="margin-top:10px"><button class="pri" id="keySave" type="submit">Save</button><button id="keyClear" type="button">Remove key</button></div>
     <p class="small" id="keyMsg"></p>
+    </form>
   </details>
   <div id="homeBody"><p class="small">Loading your meetings…</p></div>
 </main>
@@ -1117,9 +1122,17 @@ if(!settings.key)$('setCard').open=true;
 function keyBarShow(){$('keyBar').style.display=settings.key?'none':'flex'}
 let keyFrom=null;
 $('keyGo').onclick=()=>{keyFrom=cur&&cur.id;renderHome();$('setCard').open=true;$('setCard').scrollIntoView({block:'start'});setTimeout(()=>$('keyIn').focus(),300)};
-$('keySave').onclick=()=>{settings.key=$('keyIn').value.trim();settings.model=$('modelIn').value;settings.vault=$('vaultIn').value.trim();settings.folder=$('folderIn').value.trim();
-  try{localStorage.setItem('ba-copilot-settings',JSON.stringify(settings));$('keyMsg').textContent='Saved on this device.';keyBarShow();if(settings.key&&keyFrom){const id=keyFrom;keyFrom=null;openMeeting(id);view='live';renderPanel();analyze()}}catch(e){$('keyMsg').textContent='This browser blocked saving; the key works until you close the page.'}};
-$('keyClear').onclick=()=>{settings.key='';$('keyIn').value='';try{localStorage.setItem('ba-copilot-settings',JSON.stringify(settings))}catch(e){}$('keyMsg').textContent='Key removed.'};
+function keyStateShow(){$('keyState').textContent=settings.key?'✓ Key saved on this device, ending …'+settings.key.slice(-4):'No key saved yet.'}
+function saveSettings(){settings.key=$('keyIn').value.trim();settings.model=$('modelIn').value;settings.vault=$('vaultIn').value.trim();settings.folder=$('folderIn').value.trim();try{localStorage.setItem('ba-copilot-settings',JSON.stringify(settings));return true}catch(e){return false}}
+$('keyIn').addEventListener('change',()=>{saveSettings();keyStateShow();keyBarShow()});
+$('keyForm').onsubmit=e=>{e.preventDefault();$('keySave').click()};
+$('keySave').onclick=(ev)=>{if(ev)ev.preventDefault();settings.key=$('keyIn').value.trim();settings.model=$('modelIn').value;settings.vault=$('vaultIn').value.trim();settings.folder=$('folderIn').value.trim();
+  try{localStorage.setItem('ba-copilot-settings',JSON.stringify(settings));$('keyMsg').textContent='Saved on this device. If your iPhone offers to save it as a password, tap Save, so you can autofill it any time.';keyBarShow();keyStateShow();if(settings.key&&keyFrom){const id=keyFrom;keyFrom=null;openMeeting(id);view='live';renderPanel();analyze()}}catch(e){$('keyMsg').textContent='This browser blocked saving; the key works until you close the page.'}};
+$('keyClear').onclick=()=>{settings.key='';$('keyIn').value='';try{localStorage.setItem('ba-copilot-settings',JSON.stringify(settings))}catch(e){}$('keyMsg').textContent='Key removed.';keyStateShow();keyBarShow()};
+keyStateShow();
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+{const sa=window.matchMedia&&matchMedia('(display-mode: standalone)').matches||navigator.standalone;const ios=/iP(hone|ad|od)/.test(navigator.userAgent);
+ if(ios&&!sa){$('modeNote').style.display='block';$('modeNote').textContent='You opened this in Safari. Safari keeps its saved data separate from the Home Screen app and can clear it after about a week without a visit. Open BA Copilot from your Home Screen icon so your key and meetings stay put.'}}
 meetings=lsLoad();renderHome();
 }
 </script>
